@@ -32,3 +32,4 @@ I'm getting:
 - microphone            []
 - power switch          [Done]
 
+**Total time spent: 5h**
