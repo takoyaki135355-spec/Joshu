@@ -19,14 +19,16 @@ Made these myself!
 
 I was originally thinking of an e ink display, and using a battery inside, but I think its better if  use a normal screen for the main display and just plug it into wall power directly with an on/off switch.
 
-Now the ingredients for my dish!
-I'll need:
+I was set on the raspberry pi zero 2 w, but its out of stock EVERYWHERE so i switched it to an esp32-s3
+
+I'm getting:
 - speaker               []
 - button x 3            []
-- pushable dial         []
+- rotary encoder        [done]
 - circular display      [done]
 - main display          [Done]
 - sbc                   [done]
 - buck converter        []
 - microphone            []
 - power switch          [Done]
+
