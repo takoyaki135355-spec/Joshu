@@ -1,9 +1,9 @@
 ---
 title: "Joshu"
 github: "https://github.com/takoyaki135355-spec/Joshu"
-description: "Named after the Japanese word for assistant, Joshu is a home assistant that tracks time, weather, and can answer everyday questions using AI. It has two screens, a privacy mode, voice controls, adjustable settings, and more."
+description: "Named after the Japanese word for assistant, Joshu is a smart home assistant that tracks time, weather, and can answer everyday questions using AI. It has two screens, a privacy mode, voice controls, adjustable settings, and more."
 created_at: "2026-12-4"
-total_time: "4h"
+total_time: "13h"
 ---
 
 ## December 4, 2026: Day 1
@@ -11,7 +11,7 @@ total_time: "4h"
 I cooked on the planning and pictures.
 Made these myself!
 ![image](https://cdn.hackclub.com/01a24075-5a7d-7abf-8c91-8fa74d046043/2026-12-04_17-18-51.png)
-![image](bannerimg2.png)
+![image](images/bannerimg2.png)
 
 **Total time spent: 4h**
 
@@ -32,4 +32,30 @@ I'm getting:
 - microphone            []
 - power switch          [Done]
 
+I also spent some time working on a startup image for the circular display (its my cat)
+![image](https://cdn.hackclub.com/01a249cf-02bc-7acb-a356-908f5c400a73/paste-1796534630332.png)
+
 **Total time spent: 5h**
+
+## December 6, 2026: Day 3
+
+Doing more part research today.
+I decided instead of 3 buttons for vol+ vol- and privacy, ill controll vol with the dial, leaving only one mute button.
+It turns out there are TOO MANY types of microphones, selecting the correct type required much more research than I had expected but i settled on the INMP441. luckily the rest wasnt too difficult.
+I don't believe i'll need a buck converter if I drive power from a 5v regulated usbc breakout board.
+The adafruit one has resistors in so i dont over voltage.
+Unfortunatly the only supplier that carries it ships it to malaysia for rm88, THATS LIKE 10X THE PRICE OF THE BOARD
+- speaker               [done]
+- mute button           [done]
+- rotary encoder        [done]
+- circular display      [done]
+- main display          [done]
+- sbc                   [done]
+- microphone            [done]
+- power switch          [done]
+- Buck converter        [done]
+
+now im about done with that, ill start modeling.
+
+**Total time spent 4h**
+
