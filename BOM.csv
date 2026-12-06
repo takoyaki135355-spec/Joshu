@@ -1,12 +1,11 @@
 Part,Type,Quantity,Unit price (MYR),Line total (MYR),Link,Vendor,Funding,Notes
 circular display,Part,1,21.95,21.95,https://makerhub.my/shop/display/1-28-round-tft-lcd-display-screen-module-240x240-resolution-gc9a01-driver-ic/,makerhub.my,Grant,
 esp32-s3,Part,1,86.46,86.46,https://my.element14.com/dfrobot/dfr0975/dev-board-xtensa-lx7-wi-fi-bluetooth/dp/4733231,element14,Grant,
-main display,Part,1,52.50,52.50,https://shopee.com.my/1.44-1.8-2.0-2.2-2.4-2.8-3.2-3.5-4.0-inch-SPI-TFT-LCD-Screen-Colorful-Touch-Display-Module-ILI9341-ILI9488-480*320-240*320-Drive-i.1649836180.43173884070?extraParams=%7B%22display_model_id%22%3A159310646149%2C%22model_selection_logic%22%3A2%7D&image_ids=cn-11134207-820l4-mpxbffibrwg24b,ecbuying.my | Shopee,Grant,"3.5"" no touch variation"
+main display,Part,1,65.50,65.50,https://shopee.com.my/1.44-1.8-2.0-2.2-2.4-2.8-3.2-3.5-4.0-inch-SPI-TFT-LCD-Screen-Colorful-Touch-Display-Module-ILI9341-ILI9488-480*320-240*320-Drive-i.1649836180.43173884070?extraParams=%7B%22display_model_id%22%3A159310646149%2C%22model_selection_logic%22%3A2%7D&image_ids=cn-11134207-820l4-mpxbffibrwg24b,ecbuying.my | Shopee,Grant,"4"" no touch variation"
 power switch,Part,1,0.65,0.65,https://shopee.com.my/Rocker-Switch-2-Pin-10mm-x-15mm-On-Off-Switch-i.1165814930.25826379984,Makerhub | Shopee,Grant,
 Rotary Encoder,Part,1,12.99,12.99,https://my.element14.com/dfrobot/sen0235/ec11-rotary-encoder-module-uno/dp/3769925,element14,Grant,
 Microphone,Part,1,11.00,11.00,https://mybotic.com.my/inmp441-omnidirectional-microphone-module-mems-high-precision-low-power-consumption-i2s-interface-support-esp32,MyBotic,Grant,
 Mute button | latching push button,Part,1,4.82,4.82,https://shopee.com.my/16mm-Metal-Push-Button-Switch-Led-Ring-Momentary-Fixed-Latching-on-off-Waterproof-NO-NC-Panel-Power-PC-Ignition-12v-110v-i.469118247.13257208070?extraParams=%7B%22display_model_id%22%3A122729714126%2C%22model_selection_logic%22%3A3%7D&image_ids=097c365d533ec53b4d484c3ec923dae5,Shopee,Grant,16mm Red Fixed 3-6v
 Speaker,Part,1,10.90,10.90,https://mybotic.com.my/sound/speaker/speaker-3w-4-ohm-60cm-cable-length,MyBotic,Grant,
-Usbc breakout board,Part,1,12.07,12.07,https://www.digikey.my/en/products/detail/adafruit-industries-llc/4090/9951930,Digikey,Grant,
 Buck converter,Part,1,5.35,5.35,https://shopee.com.my/DC-DC-Adjustable-Step-Up-Step-Down-Voltage-Booster-Converter-Module-Arduino-Power-i.541383068.28514588883?rModelId=241817325037&vItemId=43276411594&vModelId=370126229313&vShopId=1432004273,Makerhub | Shopee,Grant,
-Total,,,,218.69,,,,
+Total,,,,219.62,,,,
