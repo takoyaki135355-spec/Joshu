@@ -56,6 +56,11 @@ Unfortunatly the only supplier that carries it ships it to malaysia for rm88, TH
 - Buck converter        [done]
 
 now im about done with that, ill start modeling.
+![image](https://cdn.hackclub.com/01a24ea1-50fa-7d6e-97ef-974717903815/paste-1796615522457.png)
+**Total time spent 6h**
 
-**Total time spent 4h**
+## December 7, 2026: Day 4
+
+I'll continue modeling, making brackets for the speaker and holes for the microphone.
+
 
