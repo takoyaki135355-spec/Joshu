@@ -1,0 +1,20 @@
+idf_component_register(
+    SRCS
+        "wifi_manager.c"
+        "provisioning.c"
+        "cloud_session.c"
+    INCLUDE_DIRS "include"
+    REQUIRES
+        joshu_config
+        joshu_events
+        joshu_storage
+        joshu_cloud_client
+        esp_wifi
+        esp_netif
+        esp_event
+        esp_http_server
+        esp_timer
+        nvs_flash
+        lwip
+        log
+)

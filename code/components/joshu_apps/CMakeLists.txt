@@ -1,0 +1,21 @@
+idf_component_register(
+    SRCS
+        "apps.c"
+        "clock/clock.c"
+        "weather/weather.c"
+        "assistant/assistant.c"
+        "timers/timers.c"
+        "calendar/calendar.c"
+        "smart_home/smart_home.c"
+        "music/music.c"
+        "diagnostics/diagnostics.c"
+        "settings/settings.c"
+    INCLUDE_DIRS "include" "."
+    REQUIRES
+        joshu_app_api
+        joshu_ui
+        joshu_events
+        joshu_storage
+        joshu_diagnostics
+        log
+)

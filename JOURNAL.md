@@ -99,4 +99,269 @@ fixed speaker slots that broke when i resized the display
 
 **Total time spent: 6h**
 
+## December 14, 2026: Day 6
+
+Gonna work on the code tdy,
+
+added an sd card slot for images of the avatar.
+
+i did el code
+
+insane file tree
+
+```.
+├── BOM.csv
+├── JOURNAL.md
+├── LICENSE
+├── README.md
+├── code
+│   ├── CMakeLists.txt
+│   ├── README.md
+│   ├── boards
+│   │   └── joshu_firebeetle2_n16r8.json
+│   ├── components
+│   │   ├── joshu_app_api
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── app_registry.c
+│   │   │   └── include
+│   │   │       └── joshu_app.h
+│   │   ├── joshu_apps
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── apps.c
+│   │   │   ├── apps_internal.h
+│   │   │   ├── assistant
+│   │   │   │   └── assistant.c
+│   │   │   ├── calendar
+│   │   │   │   └── calendar.c
+│   │   │   ├── clock
+│   │   │   │   └── clock.c
+│   │   │   ├── diagnostics
+│   │   │   │   └── diagnostics.c
+│   │   │   ├── include
+│   │   │   │   └── joshu_apps.h
+│   │   │   ├── music
+│   │   │   │   └── music.c
+│   │   │   ├── settings
+│   │   │   │   └── settings.c
+│   │   │   ├── smart_home
+│   │   │   │   └── smart_home.c
+│   │   │   ├── timers
+│   │   │   │   └── timers.c
+│   │   │   └── weather
+│   │   │       └── weather.c
+│   │   ├── joshu_audio
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── audio.c
+│   │   │   ├── audio_convert.c
+│   │   │   └── include
+│   │   │       ├── joshu_audio.h
+│   │   │       └── joshu_audio_convert.h
+│   │   ├── joshu_board
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── include
+│   │   │   │   ├── joshu_board.h
+│   │   │   │   └── joshu_board_pins.h
+│   │   │   └── joshu_board.c
+│   │   ├── joshu_character
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── character_assets.c
+│   │   │   ├── character_renderer.c
+│   │   │   ├── character_state.c
+│   │   │   └── include
+│   │   │       └── joshu_character.h
+│   │   ├── joshu_cloud_client
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── cloud_api.c
+│   │   │   ├── cloud_protocol.c
+│   │   │   └── include
+│   │   │       ├── joshu_cloud_client.h
+│   │   │       └── joshu_cloud_protocol.h
+│   │   ├── joshu_config
+│   │   │   └── CMakeLists.txt
+│   │   ├── joshu_core
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── include
+│   │   │   │   └── joshu_core.h
+│   │   │   └── joshu_core.c
+│   │   ├── joshu_diagnostics
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── diagnostics.c
+│   │   │   └── include
+│   │   │       └── joshu_diagnostics.h
+│   │   ├── joshu_display
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── character_display.c
+│   │   │   ├── display.c
+│   │   │   ├── include
+│   │   │   │   ├── joshu_display.h
+│   │   │   │   └── joshu_panel.h
+│   │   │   ├── main_display.c
+│   │   │   └── panel_common.c
+│   │   ├── joshu_events
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── include
+│   │   │   │   └── joshu_events.h
+│   │   │   └── joshu_events.c
+│   │   ├── joshu_input
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── encoder_math.c
+│   │   │   ├── include
+│   │   │   │   ├── joshu_input.h
+│   │   │   │   └── joshu_input_math.h
+│   │   │   └── input.c
+│   │   ├── joshu_network
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── cloud_session.c
+│   │   │   ├── include
+│   │   │   │   └── joshu_network.h
+│   │   │   ├── network_internal.h
+│   │   │   ├── provisioning.c
+│   │   │   └── wifi_manager.c
+│   │   ├── joshu_notifications
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── include
+│   │   │   │   └── joshu_notifications.h
+│   │   │   ├── notification_queue.c
+│   │   │   └── notifications.c
+│   │   ├── joshu_ota
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── include
+│   │   │   │   └── joshu_ota.h
+│   │   │   └── ota_manager.c
+│   │   ├── joshu_state
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── include
+│   │   │   │   └── joshu_state.h
+│   │   │   └── joshu_state.c
+│   │   ├── joshu_storage
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── backup.c
+│   │   │   ├── include
+│   │   │   │   ├── joshu_settings.h
+│   │   │   │   └── joshu_storage.h
+│   │   │   ├── sdcard.c
+│   │   │   ├── settings_model.c
+│   │   │   ├── settings_nvs.c
+│   │   │   └── storage.c
+│   │   ├── joshu_ui
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── include
+│   │   │   │   ├── joshu_ui.h
+│   │   │   │   ├── joshu_ui_draw.h
+│   │   │   │   └── joshu_ui_navigation.h
+│   │   │   ├── screens
+│   │   │   │   ├── diagnostics.c
+│   │   │   │   └── home.c
+│   │   │   ├── ui.c
+│   │   │   ├── ui_draw.c
+│   │   │   ├── ui_font.c
+│   │   │   ├── ui_internal.h
+│   │   │   └── ui_navigation.c
+│   │   └── joshu_voice
+│   │       ├── CMakeLists.txt
+│   │       ├── include
+│   │       │   ├── joshu_vad.h
+│   │       │   ├── joshu_voice.h
+│   │       │   └── joshu_wakeword.h
+│   │       ├── speech_output.c
+│   │       ├── vad.c
+│   │       ├── voice_session.c
+│   │       └── wakeword.c
+│   ├── generated
+│   │   └── README.md
+│   ├── include
+│   │   ├── config.h
+│   │   └── joshu
+│   │       ├── app_config.h
+│   │       └── version.h
+│   ├── partitions.csv
+│   ├── platformio.ini
+│   ├── sdkconfig.defaults
+│   ├── sdkconfig.joshu_firebeetle2_n16r8
+│   ├── services
+│   │   ├── README.md
+│   │   ├── google_home_companion
+│   │   │   └── README.md
+│   │   └── joshu_backend
+│   │       ├── README.md
+│   │       ├── app
+│   │       │   ├── __init__.py
+│   │       │   ├── __pycache__
+│   │       │   │   ├── __init__.cpython-314.pyc
+│   │       │   │   ├── assistant.cpython-314.pyc
+│   │       │   │   ├── config_backup.cpython-314.pyc
+│   │       │   │   ├── device_auth.cpython-314.pyc
+│   │       │   │   ├── diagnostics.cpython-314.pyc
+│   │       │   │   ├── ota_manifest.cpython-314.pyc
+│   │       │   │   ├── protocol.cpython-314.pyc
+│   │       │   │   └── smart_home_bridge.cpython-314.pyc
+│   │       │   ├── assistant.py
+│   │       │   ├── config_backup.py
+│   │       │   ├── device_auth.py
+│   │       │   ├── diagnostics.py
+│   │       │   ├── main.py
+│   │       │   ├── ota_manifest.py
+│   │       │   ├── protocol.py
+│   │       │   ├── providers.py
+│   │       │   ├── retry.py
+│   │       │   ├── smart_home_bridge.py
+│   │       │   └── voice_gateway.py
+│   │       ├── openapi.yaml
+│   │       ├── requirements.txt
+│   │       └── tests
+│   │           ├── __pycache__
+│   │           │   └── test_protocol.cpython-314.pyc
+│   │           └── test_protocol.py
+│   ├── src
+│   │   ├── CMakeLists.txt
+│   │   └── main.cpp
+│   ├── test
+│   │   ├── README.md
+│   │   ├── fixtures
+│   │   │   └── character_manifest.example.json
+│   │   ├── host
+│   │   │   ├── Makefile
+│   │   │   ├── build
+│   │   │   │   ├── joshu_host_tests
+│   │   │   │   └── joshu_host_tests.dSYM
+│   │   │   │       └── Contents
+│   │   │   │           ├── Info.plist
+│   │   │   │           └── Resources
+│   │   │   │               ├── DWARF
+│   │   │   │               │   └── joshu_host_tests
+│   │   │   │               └── Relocations
+│   │   │   │                   └── aarch64
+│   │   │   │                       └── joshu_host_tests.yml
+│   │   │   ├── stubs
+│   │   │   │   └── esp_err.h
+│   │   │   ├── test_main.c
+│   │   │   └── vendor
+│   │   │       ├── cJSON.c
+│   │   │       └── cJSON.h
+│   │   └── tools
+│   │       ├── __pycache__
+│   │       │   └── test_avatar_pack.cpython-314.pyc
+│   │       └── test_avatar_pack.py
+│   └── tools
+│       └── avatar_pack
+│           ├── README.md
+│           ├── __pycache__
+│           │   └── build_avatar_pack.cpython-314.pyc
+│           └── build_avatar_pack.py
+├── gitignoretemplate.txt
+└── images
+    ├── avatar
+    │   ├── bootimage.kra
+    │   ├── bootimage.kra~
+    │   └── idle
+    ├── bannerimg2.png
+    └── joshubanner.png
+
+82 directories, 165 files
+```
+
+also working on some more art!
+![image](https://cdn.hackclub.com/01a27473-8c33-71b3-b003-c55cf58cac77/paste-1797250057031.png)
+
+**Total time spent: 9h**
 

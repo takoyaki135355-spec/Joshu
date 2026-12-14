@@ -1,0 +1,21 @@
+idf_component_register(
+    SRCS
+        "ui.c"
+        "ui_draw.c"
+        "ui_font.c"
+        "ui_navigation.c"
+        "screens/home.c"
+        "screens/diagnostics.c"
+    INCLUDE_DIRS "include" "."
+    REQUIRES
+        joshu_config
+        joshu_events
+        joshu_app_api
+        joshu_display
+        joshu_storage
+        joshu_notifications
+        joshu_diagnostics
+        esp_timer
+        esp_event
+        heap
+)

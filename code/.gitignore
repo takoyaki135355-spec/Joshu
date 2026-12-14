@@ -1,0 +1,29 @@
+# PlatformIO build products and local SDK configuration.
+.pio/
+.pioenvs/
+.piolibdeps/
+.pio-build*.log
+sdkconfig
+sdkconfig.old
+sdkconfig.*.old
+sdkconfig.*
+!sdkconfig.defaults
+
+# Generated microSD tree (character packs). Regenerate with
+# tools/avatar_pack/build_avatar_pack.py.
+generated/sdcard/
+
+# Host test build products.
+test/host/build/
+build-native/
+__pycache__/
+*.py[cod]
+
+# Local secrets: never commit certificates, tokens or device credentials.
+*.pem
+*.key
+*.p12
+secrets/
+.env
+.env.*
+local_*.json

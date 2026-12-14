@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  firmware:
+    name: Firmware build (ESP32-S3)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('code/platformio.ini', 'code/boards/*.json') }}
+      - name: Build firmware
+        working-directory: code
+        run: pio run
+
+  host-tests:
+    name: Host C tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run
+        working-directory: code/test/host
+        run: make test
+
+  python-tests:
+    name: Tool and backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: pip install Pillow
+      - name: Avatar pack tests
+        working-directory: code
+        run: python3 -m unittest discover -s test/tools -v
+      - name: Backend tests
+        working-directory: code/services/joshu_backend
+        run: python3 -m unittest discover -s tests -v
+      - name: Compile backend
+        run: python3 -m compileall -q code/services
+      - name: Validate JSON fixtures
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          for path in pathlib.Path("code").rglob("*.json"):
+              if ".pio" in path.parts:
+                  continue
+              json.loads(path.read_text())
+              print("ok", path)
+          PY
+
+  secrets-scan:
+    name: Obvious secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject committed secret files
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env(\..*)?|secrets/|.*\.pem|.*\.key|local_.*\.json)$'; then
+            echo "Committed secret-like file detected" >&2
+            exit 1
+          fi

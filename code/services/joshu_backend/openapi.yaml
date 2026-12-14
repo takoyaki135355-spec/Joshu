@@ -1,0 +1,151 @@
+openapi: 3.1.0
+info:
+  title: Joshu device API (scaffold)
+  version: 0.1.0
+  description: >
+    Illustrative contract from Joshu Code Implementation Guide v1.1 §13.3.
+    Provider and OTA endpoints are not implemented until selections are made.
+servers:
+  - url: https://api.example.invalid
+paths:
+  /v1/device/register:
+    post:
+      summary: Register a device and return its one-time token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                device_id:
+                  type: string
+      responses:
+        "200":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [device_id, device_token]
+                properties:
+                  device_id: { type: string }
+                  device_token: { type: string }
+        "409": { description: Already registered }
+  /v1/device/session:
+    post:
+      summary: Exchange a device token for a short-lived session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_id, device_token]
+              properties:
+                device_id: { type: string }
+                device_token: { type: string }
+      responses:
+        "200":
+          description: Session issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session_token, expires_at]
+                properties:
+                  session_token: { type: string }
+                  expires_at: { type: string, format: date-time }
+        "401": { description: Invalid device token }
+  /v1/device/config:
+    get:
+      summary: Fetch device configuration (provider selection pending)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Configuration envelope }
+        "501": { description: Provider contract unresolved }
+  /v1/device/backup:
+    post:
+      summary: Validate and store a settings backup
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document]
+              properties:
+                document:
+                  $ref: "#/components/schemas/Backup"
+      responses:
+        "200": { description: Accepted }
+        "400": { description: Invalid checksum or schema }
+  /v1/ota/manifest:
+    get:
+      summary: Signed OTA manifest (not deployed)
+      responses:
+        "501": { description: No signing/publishing pipeline configured }
+  /v1/diagnostics/errors:
+    post:
+      summary: Upload error-only telemetry
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [errors]
+              properties:
+                errors:
+                  type: array
+                  maxItems: 32
+                  items:
+                    $ref: "#/components/schemas/ErrorRecord"
+      responses:
+        "200": { description: Accepted count }
+        "400": { description: Invalid record }
+  /v1/smart-home/command:
+    post:
+      summary: Queue a capability-checked command for the companion app
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Queued }
+        "400": { description: Invalid command }
+  /v1/device/stream:
+    get:
+      summary: WebSocket upgrade for voice streaming and control
+      description: >
+        WSS only. Binary frames carry PCM16LE audio after device wake;
+        JSON frames carry the versioned control envelope.
+      responses:
+        "101": { description: Switching protocols }
+        "401": { description: Invalid session }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Backup:
+      type: object
+      required: [schema_version, device_id, settings, sha256]
+      additionalProperties: false
+      properties:
+        schema_version: { type: integer, const: 1 }
+        device_id: { type: string, maxLength: 64 }
+        settings:
+          type: object
+          description: User-approved settings only; no passwords or tokens.
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+    ErrorRecord:
+      type: object
+      required: [subsystem, severity, code]
+      properties:
+        subsystem: { type: string, maxLength: 24 }
+        severity: { type: string, enum: [info, warning, error, critical] }
+        code: { type: integer }
+        recoverable: { type: boolean }
+        timestamp: { type: string }
+        message: { type: string, maxLength: 96 }
