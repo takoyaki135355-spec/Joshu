@@ -42,7 +42,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install test dependencies
-        run: pip install Pillow
+        run: |
+          pip install Pillow
+          pip install -r code/services/joshu_backend/requirements.txt
       - name: Avatar pack tests
         working-directory: code
         run: python3 -m unittest discover -s test/tools -v
@@ -72,5 +74,11 @@ jobs:
         run: |
           if git ls-files | grep -E '(^|/)(\.env(\..*)?|secrets/|.*\.pem|.*\.key|local_.*\.json)$'; then
             echo "Committed secret-like file detected" >&2
+            exit 1
+          fi
+      - name: Reject Groq key literals in source
+        run: |
+          if git grep -nE 'gsk_[A-Za-z0-9]{24,}' -- code; then
+            echo "Possible Groq API key committed in code/" >&2
             exit 1
           fi

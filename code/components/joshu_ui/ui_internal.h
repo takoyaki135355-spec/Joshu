@@ -34,9 +34,10 @@ typedef struct {
     uint32_t last_brightness_apply_ms;
     int last_minute_key;
     bool settings_valid;
-} joshu_ui_state_t;
+    bool privacy_engaged;
+} joshu_ui_context_t;
 
-joshu_ui_state_t *joshu_ui_state(void);
+joshu_ui_context_t *joshu_ui_state(void);
 
 /* Internal framebuffer lifecycle (ui_draw.c). */
 esp_err_t joshu_ui_draw_init(void);
@@ -46,6 +47,7 @@ void joshu_ui_draw_apply_palette(joshu_theme_mode_t theme, bool light);
  * joshu_ui_get_time() first; screens show a placeholder before SNTP sync. */
 void joshu_ui_format_clock(char *time_out, size_t time_size, char *date_out, size_t date_size);
 
+void joshu_ui_screen_privacy(void);
 void joshu_ui_screen_clock(void);
 void joshu_ui_screen_nav(void);
 void joshu_ui_screen_app(void);

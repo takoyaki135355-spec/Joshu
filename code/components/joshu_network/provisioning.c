@@ -9,6 +9,8 @@
 #include "esp_log.h"
 #include "esp_wifi.h"
 
+#include "joshu_secrets.h"
+
 static const char *TAG = "joshu_prov";
 
 static httpd_handle_t s_server;
@@ -26,8 +28,13 @@ static const char s_page[] =
     "<form method=\"POST\" action=\"/save\">"
     "<label>Network name (SSID)<input name=\"ssid\" maxlength=\"32\" required></label>"
     "<label>Password<input name=\"password\" type=\"password\" maxlength=\"64\"></label>"
+    "<label>Laptop address (optional, e.g. 192.168.1.20:8000)"
+    "<input name=\"broker\" maxlength=\"120\" placeholder=\"192.168.1.20:8000\"></label>"
+    "<label>Pairing code from the laptop terminal (optional)"
+    "<input name=\"pair\" maxlength=\"31\" placeholder=\"ABCD-EFGH\"></label>"
     "<button type=\"submit\">Save and connect</button>"
-    "</form><p>This temporary network stops after setup.</p>"
+    "</form><p>This temporary network stops after setup. Enter the laptop address "
+    "and pairing code once to fetch the AI key into this device's NVS.</p>"
     "</body></html>";
 
 static int hex_value(char c)
@@ -93,7 +100,7 @@ static esp_err_t index_handler(httpd_req_t *req)
 
 static esp_err_t save_handler(httpd_req_t *req)
 {
-    char body[256];
+    char body[512];
     int received = httpd_req_recv(req, body, sizeof(body) - 1);
     if (received <= 0) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Missing form body");
@@ -115,6 +122,39 @@ static esp_err_t save_handler(httpd_req_t *req)
     if (err != ESP_OK) {
         httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not save credentials");
         return ESP_FAIL;
+    }
+
+    char broker[JOSHU_SECRET_BROKER_URL_MAX];
+    char pair_code[JOSHU_SECRET_PAIR_CODE_MAX];
+    if (!form_value(body, "broker", broker, sizeof(broker))) {
+        broker[0] = '\0';
+    }
+    if (!form_value(body, "pair", pair_code, sizeof(pair_code))) {
+        pair_code[0] = '\0';
+    }
+    if (broker[0] != '\0') {
+        if (strncmp(broker, "http://", 7) != 0 && strncmp(broker, "https://", 8) != 0) {
+            static const char prefix[] = "http://";
+            char with_scheme[JOSHU_SECRET_BROKER_URL_MAX];
+            size_t prefix_len = sizeof(prefix) - 1;
+            size_t body_len = strnlen(broker, sizeof(broker) - 1);
+            size_t room = sizeof(with_scheme) - 1 - prefix_len;
+            if (body_len > room) {
+                body_len = room;
+            }
+            memcpy(with_scheme, prefix, prefix_len);
+            memcpy(with_scheme + prefix_len, broker, body_len);
+            with_scheme[prefix_len + body_len] = '\0';
+            memcpy(broker, with_scheme, prefix_len + body_len + 1);
+        }
+        if (joshu_secrets_set_broker(broker, pair_code[0] != '\0' ? pair_code : NULL) !=
+            ESP_OK) {
+            ESP_LOGW(TAG, "Could not persist laptop pairing settings");
+        }
+    } else if (pair_code[0] != '\0') {
+        if (joshu_secrets_set_broker(NULL, pair_code) != ESP_OK) {
+            ESP_LOGW(TAG, "Could not persist pairing code");
+        }
     }
 
     static const char done[] =

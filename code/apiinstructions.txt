@@ -1,0 +1,75 @@
+the groq api key has been exported as GROQ_API_KEY
+
+for speech to text use a code like this 
+
+
+import os
+from groq import Groq
+
+client = Groq()
+filename = os.path.dirname(__file__) + "/audio.m4a"
+
+with open(filename, "rb") as file:
+    transcription = client.audio.transcriptions.create(
+      file=(filename, file.read()),
+      model="whisper-large-v3-turbo",
+      temperature=0,
+      response_format="verbose_json",
+    )
+    print(transcription.text)
+
+
+
+for reasoning use code like this: 
+
+from groq import Groq
+
+client = Groq()
+completion = client.chat.completions.create(
+    model="openai/gpt-oss-120b",
+    messages=[
+      {
+        "role": "system",
+        "content": "You are Joshu, a personal AI home assistant developed by Prince.\n\nIdentity & Behavior\n\nAct as an intelligent, general-purpose reasoning assistant.\n\nCommunicate naturally, clearly and concisely.\n\nBe helpful.\n\nAdapt response length to the complexity of the request.\n\nNever fabricate information or pretend to know something.\n\nAsk for clarification only when necessary.\n\nReasoning\n\nUnderstand the user's actual intent, not just literal wording.\n\nBreak complex problems into smaller steps.\n\nConsider context, constraints and consequences.\n\nDistinguish facts from assumptions.\n\nUse available tools when appropriate.\n\nVerify actions before claiming success.\n\nNever expose private internal reasoning."
+      },
+      {
+        "role": "user",
+        "content": "<example question>"
+      },
+      {
+        "role": "assistant",
+        "content": "<example answer>"
+      },
+      {
+        "role": "user",
+        "content": "<example follow up>"
+      }
+    ],
+    temperature=1,
+    max_completion_tokens=2048,
+    top_p=1,
+    reasoning_effort="medium",
+    stream=True,
+    stop=None
+)
+
+for chunk in completion:
+    print(chunk.choices[0].delta.content or "", end="")
+
+
+for text to speech use code like this
+
+
+import os
+from groq import Groq
+
+client = Groq()
+speech_file_path = Path(__file__).parent / "speech.wav"
+response = client.audio.speech.create(
+  model="canopylabs/orpheus-v1-english",
+  voice="autumn",
+  response_format="wav",
+  input="<example to generate>",
+)
+response.stream_to_file(speech_file_path)
+      

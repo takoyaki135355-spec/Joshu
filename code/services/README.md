@@ -5,20 +5,23 @@ this tree is compiled by PlatformIO.
 
 | Directory | Status | Responsibility |
 |---|---|---|
-| `joshu_backend/` | Scaffold, host-tested | Device auth, versioned protocol, session-only assistant context, provider adapter interfaces, backups, error-only telemetry, OTA manifest validation, Smart Home command queue. |
+| `joshu_backend/` | Host-tested | Device auth, versioned protocol, session-only assistant context, Groq STT/reasoning/TTS adapters, one-time device key pairing broker, backups, error-only telemetry, OTA manifest validation, Smart Home command queue. |
 | `google_home_companion/` | Placeholder only | Android companion app required to use Google's Home APIs. Not buildable yet; see its README. |
 
 ## Runtime boundaries
 
-- The ESP32 authenticates to `joshu_backend`; it never holds AI/STT provider
-  keys.
+- The ESP32 can authenticate to `joshu_backend`, or pair with it once to fetch
+  the owner's Groq key, store it in its own NVS and call Groq directly. The key
+  is never in source control, firmware constants, SD card or settings backups;
+  NVS is currently plaintext (see `code/README.md` blocker 11).
 - Conversation text and audio are session-only. Diagnostics accept only error
   metadata.
 - Google Home control is brokered through an authenticated Android companion.
   There is no public REST API for the ESP32 to call Google Home directly.
-- Provider selections (STT, AI, weather, calendar, music), OTA signing and
-  deployment infrastructure remain **open items**. Adapters fail clearly until
-  they are selected.
+- STT, reasoning and TTS use Groq models from the backend when
+  `GROQ_API_KEY` is set (see `joshu_backend/README.md`). Weather, calendar and
+  music providers, OTA signing and deployment infrastructure remain **open
+  items**; those adapters fail clearly.
 
 ## Tests
 

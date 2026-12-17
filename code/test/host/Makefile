@@ -14,7 +14,8 @@ INCLUDES := \
 	-I $(CODE)/components/joshu_audio/include \
 	-I $(CODE)/components/joshu_ui/include \
 	-I $(CODE)/components/joshu_character/include \
-	-I $(CODE)/components/joshu_cloud_client/include
+	-I $(CODE)/components/joshu_cloud_client/include \
+	-I $(CODE)/components/joshu_groq/include
 
 SOURCES := \
 	test_main.c \
@@ -26,7 +27,9 @@ SOURCES := \
 	$(CODE)/components/joshu_audio/audio_convert.c \
 	$(CODE)/components/joshu_ui/ui_navigation.c \
 	$(CODE)/components/joshu_character/character_assets.c \
-	$(CODE)/components/joshu_cloud_client/cloud_protocol.c
+	$(CODE)/components/joshu_character/character_state.c \
+	$(CODE)/components/joshu_cloud_client/cloud_protocol.c \
+	$(CODE)/components/joshu_groq/groq_codec.c
 
 .PHONY: all test clean
 

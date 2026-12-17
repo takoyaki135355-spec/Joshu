@@ -1,6 +1,7 @@
 #include "joshu_core.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -21,8 +22,10 @@
 #include "joshu_diagnostics.h"
 #include "joshu_display.h"
 #include "joshu_events.h"
+#include "joshu_groq.h"
 #include "joshu_input.h"
 #include "joshu_network.h"
+#include "joshu_secrets.h"
 #include "joshu_notifications.h"
 #include "joshu_ota.h"
 #include "joshu_storage.h"
@@ -36,6 +39,7 @@ static const char *TAG = "joshu_core";
 #define CORE_TICK_MS 250
 #define STARTUP_ANIMATION_MS 2500U
 #define WAKE_ANIMATION_MS 1500U
+#define CONFUSED_TIMEOUT_MS 4000U
 #define SETTINGS_REFRESH_MS 60000U
 
 typedef struct {
@@ -127,6 +131,15 @@ static void set_system_locked(joshu_system_state_t to)
 
 static void set_character_locked(joshu_char_state_t to)
 {
+    /* The physical privacy switch owns the character state: while engaged
+     * only the privacy avatar may be shown, and it must not be shown while
+     * the switch is released. */
+    if (joshu_input_mic_privacy_engaged()) {
+        to = JOSHU_CHAR_PRIVACY;
+    } else if (to == JOSHU_CHAR_PRIVACY) {
+        return;
+    }
+
     if (!joshu_state_character_transition_allowed(s_core.state.character, to)) {
         ESP_LOGD(TAG, "Refusing character transition %s -> %s",
                  joshu_character_state_name(s_core.state.character),
@@ -172,6 +185,67 @@ static void push_notification(const char *title, const char *message,
     }
 }
 
+typedef struct {
+    char url[JOSHU_SECRET_BROKER_URL_MAX];
+    char code[JOSHU_SECRET_PAIR_CODE_MAX];
+} pairing_job_t;
+
+static volatile bool s_pairing_active;
+
+static void copy_text(char *dest, size_t dest_size, const char *src)
+{
+    if (dest == NULL || dest_size == 0) {
+        return;
+    }
+    if (src == NULL) {
+        dest[0] = '\0';
+        return;
+    }
+    size_t len = strnlen(src, dest_size - 1);
+    memcpy(dest, src, len);
+    dest[len] = '\0';
+}
+
+static void pairing_task(void *arg)
+{
+    pairing_job_t *job = (pairing_job_t *)arg;
+    esp_err_t err = joshu_groq_pair(job->url, job->code);
+    if (err != ESP_OK) {
+        joshu_error_event_t event = {0};
+        event.subsystem = "pairing";
+        event.code = err;
+        event.recoverable = true;
+        copy_text(event.message, sizeof(event.message), joshu_groq_last_error());
+        joshu_events_post(JOSHU_EVT_PAIRING_FAILED, &event, sizeof(event));
+    }
+    free(job);
+    s_pairing_active = false;
+    vTaskDelete(NULL);
+}
+
+static void maybe_pair_with_laptop(void)
+{
+    if (joshu_groq_ready() || s_pairing_active) {
+        return;
+    }
+    pairing_job_t *job = calloc(1, sizeof(*job));
+    if (job == NULL) {
+        return;
+    }
+    if (joshu_secrets_get_broker(job->url, sizeof(job->url), job->code,
+                                 sizeof(job->code)) != ESP_OK ||
+        job->url[0] == '\0' || job->code[0] == '\0') {
+        free(job);
+        return;
+    }
+    s_pairing_active = true;
+    if (xTaskCreate(pairing_task, "joshu_pair", 10240, job, 4, NULL) != pdPASS) {
+        s_pairing_active = false;
+        free(job);
+        ESP_LOGW(TAG, "Pairing task could not start");
+    }
+}
+
 static bool quiet_hours_active(const joshu_settings_t *settings)
 {
     if (settings == NULL || !settings->quiet_hours_enabled) {
@@ -193,7 +267,7 @@ static void publish_status(void)
     joshu_state_t state = joshu_core_state();
 
     status.wifi_connected = joshu_network_connected();
-    status.cloud_connected = joshu_cloud_client_connected();
+    status.cloud_connected = joshu_groq_ready() || joshu_cloud_client_connected();
     status.storage_ready = joshu_storage_sdcard_ready();
     status.degraded = state.system == JOSHU_SYS_DEGRADED ||
                       state.system == JOSHU_SYS_ERROR;
@@ -208,9 +282,15 @@ static void publish_status(void)
         } else if (!status.wifi_connected) {
             snprintf(status.status_text, sizeof(status.status_text),
                      "Offline: %s", joshu_cloud_client_last_error());
+        } else if (!joshu_groq_ready()) {
+            snprintf(status.status_text, sizeof(status.status_text),
+                     "AI key missing: pair with laptop");
         } else if (!joshu_speech_output_available()) {
             snprintf(status.status_text, sizeof(status.status_text),
                      "Local English TTS engine not selected");
+        } else {
+            snprintf(status.status_text, sizeof(status.status_text),
+                     "Online: Groq assistant ready");
         }
     } else {
         snprintf(status.status_text, sizeof(status.status_text),
@@ -234,7 +314,7 @@ static void on_privacy_changed(bool engaged)
 
 static void maybe_present_notification(void)
 {
-    if (joshu_ui_app_active()) {
+    if (joshu_ui_privacy_active() || joshu_ui_app_active()) {
         return;
     }
 
@@ -323,6 +403,7 @@ static void handle_event(int32_t id, void *data)
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "Cloud session not available: %s", esp_err_to_name(err));
         }
+        maybe_pair_with_laptop();
         if (was_degraded) {
             ESP_LOGI(TAG, "Network restored; device remains in degraded mode");
         }
@@ -355,6 +436,25 @@ static void handle_event(int32_t id, void *data)
                               "The cloud service is unavailable. Try again later.",
                               NOTIFY_SYSTEM_ERROR, 5);
         }
+        publish_status();
+        break;
+    }
+
+    case JOSHU_EVT_AI_PROVIDER_READY:
+        lock();
+        s_core.cloud_ok = true;
+        unlock();
+        push_notification("AI ready", "Groq key paired and stored in NVS.",
+                          NOTIFY_NETWORK_STATUS, 1);
+        publish_status();
+        break;
+
+    case JOSHU_EVT_PAIRING_FAILED: {
+        const joshu_error_event_t *error = (const joshu_error_event_t *)data;
+        push_notification("Pairing failed",
+                          error != NULL ? error->message
+                                        : "Could not pair with the laptop.",
+                          NOTIFY_SYSTEM_ERROR, 4);
         publish_status();
         break;
     }
@@ -422,18 +522,26 @@ static void core_task(void *arg)
         bool ui_home = joshu_ui_at_home_idle();
         unlock();
 
-        if (character == JOSHU_CHAR_STARTUP &&
-            (uint32_t)(now - changed) >= STARTUP_ANIMATION_MS) {
-            set_character(joshu_input_mic_privacy_engaged() ? JOSHU_CHAR_PRIVACY
-                                                            : JOSHU_CHAR_IDLE);
+        if (joshu_input_mic_privacy_engaged()) {
+            if (character != JOSHU_CHAR_PRIVACY) {
+                set_character(JOSHU_CHAR_PRIVACY);
+            }
+        } else if (character == JOSHU_CHAR_PRIVACY) {
+            /* Privacy avatar must never outlive the physical switch. */
+            set_character(JOSHU_CHAR_IDLE);
+        } else if (character == JOSHU_CHAR_STARTUP &&
+                   (uint32_t)(now - changed) >= STARTUP_ANIMATION_MS) {
+            set_character(JOSHU_CHAR_IDLE);
         } else if (character == JOSHU_CHAR_WAKE &&
                    (uint32_t)(now - changed) >= WAKE_ANIMATION_MS &&
                    !joshu_voice_listening()) {
             set_character(JOSHU_CHAR_IDLE);
+        } else if (character == JOSHU_CHAR_CONFUSED &&
+                   (uint32_t)(now - changed) >= CONFUSED_TIMEOUT_MS) {
+            set_character(JOSHU_CHAR_IDLE);
         } else if (character == JOSHU_CHAR_IDLE && ui_home &&
                    sleep_after > 0 &&
-                   (uint32_t)(now - last_activity) >= sleep_after &&
-                   !joshu_input_mic_privacy_engaged()) {
+                   (uint32_t)(now - last_activity) >= sleep_after) {
             set_character(JOSHU_CHAR_SLEEP);
         }
 
@@ -487,6 +595,8 @@ esp_err_t joshu_core_init(void)
     }
     s_core.storage_ok = joshu_storage_sdcard_ready();
 
+    (void)joshu_groq_init();
+
     joshu_settings_t settings;
     if (joshu_storage_load_settings(&settings) != ESP_OK) {
         joshu_settings_defaults(&settings);
@@ -526,6 +636,14 @@ esp_err_t joshu_core_init(void)
         s_core.degraded = true;
     } else {
         joshu_audio_set_volume(settings.volume_percent);
+    }
+
+    /* If privacy is already engaged at boot, never flash the startup avatar:
+     * the round panel must show only the privacy avatar from the first frame. */
+    if (joshu_input_mic_privacy_engaged()) {
+        s_core.state.character = JOSHU_CHAR_PRIVACY;
+        s_core.ux_state_changed_ms = now_ms();
+        joshu_character_set_state(JOSHU_CHAR_PRIVACY);
     }
 
     err = joshu_character_init();

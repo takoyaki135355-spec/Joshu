@@ -2,8 +2,10 @@
 #include "joshu_vad.h"
 #include "joshu_wakeword.h"
 
+#include <stdlib.h>
 #include <string.h>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -13,6 +15,7 @@
 #include "joshu_audio.h"
 #include "joshu_diagnostics.h"
 #include "joshu_events.h"
+#include "joshu_groq.h"
 #include "joshu_input.h"
 #include "joshu_storage.h"
 
@@ -26,6 +29,21 @@ static volatile bool s_running;
 static volatile bool s_listening;
 static bool s_initialised;
 static joshu_vad_t s_vad;
+static int16_t *s_utterance;
+static size_t s_utterance_len;
+static size_t s_utterance_cap;
+static bool s_utterance_collect;
+
+static void utterance_reset(void)
+{
+    if (s_utterance != NULL) {
+        free(s_utterance);
+        s_utterance = NULL;
+    }
+    s_utterance_len = 0;
+    s_utterance_cap = 0;
+    s_utterance_collect = false;
+}
 
 esp_err_t joshu_voice_init(void)
 {
@@ -70,14 +88,45 @@ static void handle_wake_detected(void)
     joshu_vad_init(&s_vad, 500.0f, hangover_ms, max_utterance_ms);
 
     /* Discard pre-wake audio: only post-wake utterance audio may leave the
-     * device. */
+     * device. Collect the utterance in PSRAM so a paired device can send it
+     * to Groq after the VAD detects silence. */
     joshu_audio_flush();
+    utterance_reset();
+    size_t capacity = (size_t)max_utterance_ms * JOSHU_AUDIO_SAMPLE_RATE / 1000U;
+    s_utterance = heap_caps_malloc(capacity * sizeof(int16_t),
+                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (s_utterance == NULL) {
+        s_utterance = malloc(capacity * sizeof(int16_t));
+    }
+    if (s_utterance != NULL) {
+        s_utterance_cap = capacity;
+        s_utterance_collect = true;
+    }
 }
 
 static void handle_utterance_end(void)
 {
     s_listening = false;
     joshu_events_post_simple(JOSHU_EVT_VAD_SILENCE_TIMEOUT);
+    s_utterance_collect = false;
+
+    if (s_utterance != NULL && s_utterance_len > 0) {
+        if (joshu_groq_ready()) {
+            esp_err_t err = joshu_groq_submit_turn(s_utterance, s_utterance_len);
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "AI turn not queued: %s", esp_err_to_name(err));
+            }
+        } else {
+            joshu_error_event_t event = {0};
+            event.subsystem = "ai";
+            event.code = ESP_ERR_INVALID_STATE;
+            event.recoverable = true;
+            snprintf(event.message, sizeof(event.message), "%s",
+                     "No Groq key. Pair with the laptop backend.");
+            joshu_events_post(JOSHU_EVT_CLOUD_ERROR, &event, sizeof(event));
+        }
+    }
+    utterance_reset();
 }
 
 static void voice_task(void *arg)
@@ -89,6 +138,9 @@ static void voice_task(void *arg)
         if (joshu_input_mic_privacy_engaged()) {
             if (s_listening) {
                 s_listening = false;
+            }
+            if (s_utterance != NULL) {
+                utterance_reset();
             }
             joshu_audio_capture_stop();
             vTaskDelay(pdMS_TO_TICKS(200));
@@ -119,6 +171,15 @@ static void voice_task(void *arg)
             continue;
         }
 
+        if (s_utterance_collect && s_utterance != NULL &&
+            s_utterance_len + samples <= s_utterance_cap) {
+            memcpy(s_utterance + s_utterance_len, block,
+                   samples * sizeof(int16_t));
+            s_utterance_len += samples;
+        } else if (s_utterance_collect) {
+            s_utterance_collect = false;
+        }
+
         joshu_vad_event_t event = joshu_vad_process(&s_vad, block, samples, now_ms);
         switch (event) {
         case JOSHU_VAD_SPEECH_START:
@@ -137,6 +198,7 @@ static void voice_task(void *arg)
     }
 
     joshu_audio_capture_stop();
+    utterance_reset();
     s_task = NULL;
     vTaskDelete(NULL);
 }
@@ -172,6 +234,7 @@ esp_err_t joshu_voice_stop(void)
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     s_listening = false;
+    utterance_reset();
     return joshu_audio_capture_stop();
 }
 
@@ -179,6 +242,7 @@ void joshu_voice_handle_privacy(bool engaged)
 {
     if (engaged) {
         s_listening = false;
+        utterance_reset();
         joshu_audio_capture_stop();
         joshu_audio_flush();
         ESP_LOGW(TAG, "Microphone capture stopped: physical privacy engaged");

@@ -1,0 +1,19 @@
+idf_component_register(
+    SRCS
+        "groq_codec.c"
+        "joshu_groq.c"
+    INCLUDE_DIRS "include"
+    REQUIRES
+        joshu_config
+        joshu_events
+        joshu_diagnostics
+        joshu_audio
+        joshu_apps
+        joshu_secrets
+        esp_http_client
+        esp-tls
+        mbedtls
+        json
+        esp_timer
+        log
+)

@@ -8,6 +8,7 @@
 #include "joshu_audio_convert.h"
 #include "joshu_character.h"
 #include "joshu_cloud_protocol.h"
+#include "joshu_groq_codec.h"
 #include "joshu_input_math.h"
 #include "joshu_notifications.h"
 #include "joshu_settings.h"
@@ -48,6 +49,10 @@ static void test_state_machine(void)
     CHECK(joshu_state_set_ui(&state, JOSHU_UI_HOME) == ESP_OK);
 
     CHECK(strcmp(joshu_character_state_name(JOSHU_CHAR_PRIVACY), "privacy") == 0);
+    CHECK(strcmp(joshu_character_animation_name(JOSHU_CHAR_PRIVACY), "privacy") == 0);
+    CHECK(strcmp(joshu_character_animation_name(JOSHU_CHAR_IDLE), "privacy") != 0);
+    CHECK(strcmp(joshu_character_animation_name(JOSHU_CHAR_STARTUP), "privacy") != 0);
+    CHECK(strcmp(joshu_character_animation_name(JOSHU_CHAR_SPEAKING), "privacy") != 0);
 }
 
 static void test_notification_queue(void)
@@ -195,6 +200,108 @@ static void test_cloud_protocol(void)
     CHECK(joshu_cloud_protocol_parse("{", 1, &message) == ESP_ERR_INVALID_ARG);
 }
 
+static void test_groq_wav_and_resample(void)
+{
+    int16_t pcm[4] = {100, -200, 300, -400};
+    uint8_t wav[44 + sizeof(pcm)];
+    CHECK(joshu_groq_wav_header(wav, sizeof(wav), 16000, 1, 16, sizeof(pcm)) == ESP_OK);
+    CHECK(memcmp(wav, "RIFF", 4) == 0);
+    memcpy(wav + 44, pcm, sizeof(pcm));
+    CHECK(joshu_groq_wav_header(wav, 43, 16000, 1, 16, sizeof(pcm)) == ESP_ERR_INVALID_ARG);
+
+    joshu_groq_wav_info_t info;
+    CHECK(joshu_groq_wav_parse(wav, sizeof(wav), &info) == ESP_OK);
+    CHECK(info.sample_rate == 16000);
+    CHECK(info.channels == 1);
+    CHECK(info.bits_per_sample == 16);
+    CHECK(info.data_offset == 44);
+    CHECK(info.data_length == sizeof(pcm));
+
+    int16_t decoded[8];
+    size_t decoded_count = 0;
+    CHECK(joshu_groq_wav_decode_16k(wav, sizeof(wav), decoded, 8, &decoded_count) == ESP_OK);
+    CHECK(decoded_count == 4);
+    CHECK(decoded[0] == 100 && decoded[1] == -200 && decoded[2] == 300 &&
+          decoded[3] == -400);
+
+    /* 24 kHz stereo -> 16 kHz mono. */
+    const size_t frames = 240;
+    const size_t stereo_bytes = frames * 2 * 2;
+    uint8_t stereo_wav[44 + stereo_bytes];
+    CHECK(joshu_groq_wav_header(stereo_wav, sizeof(stereo_wav), 24000, 2, 16,
+                                (uint32_t)stereo_bytes) == ESP_OK);
+    for (size_t i = 0; i < frames; ++i) {
+        int16_t left = 1000;
+        int16_t right = 3000;
+        memcpy(stereo_wav + 44 + i * 4, &left, 2);
+        memcpy(stereo_wav + 44 + i * 4 + 2, &right, 2);
+    }
+    CHECK(joshu_groq_wav_decode_16k(stereo_wav, sizeof(stereo_wav), decoded, 8,
+                                    &decoded_count) == ESP_ERR_INVALID_SIZE);
+    int16_t decoded_big[200];
+    CHECK(joshu_groq_wav_decode_16k(stereo_wav, sizeof(stereo_wav), decoded_big,
+                                    sizeof(decoded_big) / sizeof(decoded_big[0]),
+                                    &decoded_count) == ESP_OK);
+    CHECK(decoded_count == 160);
+    CHECK(decoded_big[0] >= 1998 && decoded_big[0] <= 2002);
+
+    int16_t mono_in[2400];
+    int16_t mono_out[2000];
+    for (size_t i = 0; i < 2400; ++i) {
+        mono_in[i] = (int16_t)(i - 1200);
+    }
+    size_t produced = joshu_groq_resample_mono(mono_in, 2400, 24000, mono_out, 2000, 16000);
+    CHECK(produced == 1600);
+    CHECK(mono_out[0] == mono_in[0]);
+
+    CHECK(joshu_groq_wav_parse((const uint8_t *)"not a wav", 9, &info) != ESP_OK);
+}
+
+static void test_groq_codec(void)
+{
+    char out[64];
+    const char *json = "{\"text\":\"Hello \\\"Joshu\\\"\\n\\u0041\"}";
+    CHECK(joshu_groq_json_string(json, strlen(json), "text", out, sizeof(out)) == ESP_OK);
+    CHECK(strcmp(out, "Hello \"Joshu\"\nA") == 0);
+    CHECK(joshu_groq_json_string(json, strlen(json), "missing", out, sizeof(out)) ==
+          ESP_ERR_NOT_FOUND);
+    CHECK(joshu_groq_json_string("{\"text\":\"truncate me\"}", 21, "text", out, 6) ==
+          ESP_OK);
+    CHECK(strcmp(out, "trunc") == 0);
+
+    const char *line = "data: {\"choices\":[]}\r\n";
+    CHECK(joshu_groq_sse_line(line, strlen(line), out, sizeof(out)) == JOSHU_GROQ_SSE_DATA);
+    CHECK(strcmp(out, "{\"choices\":[]}") == 0);
+    const char *done = "data: [DONE]\r\n";
+    CHECK(joshu_groq_sse_line(done, strlen(done), out, sizeof(out)) == JOSHU_GROQ_SSE_DONE);
+    const char *comment = ": keep-alive\n";
+    CHECK(joshu_groq_sse_line(comment, strlen(comment), out, sizeof(out)) ==
+          JOSHU_GROQ_SSE_IGNORE);
+    const char *event = "event: message\n";
+    CHECK(joshu_groq_sse_line(event, strlen(event), out, sizeof(out)) ==
+          JOSHU_GROQ_SSE_IGNORE);
+
+    uint8_t wav[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    uint8_t body[1024];
+    size_t body_len = 0;
+    CHECK(joshu_groq_build_transcription_body("BOUND", wav, sizeof(wav),
+                                              "whisper-large-v3-turbo", body,
+                                              sizeof(body) - 1, &body_len) == ESP_OK);
+    body[body_len] = '\0';
+    CHECK(strstr((char *)body, "name=\"model\"") != NULL);
+    CHECK(strstr((char *)body, "whisper-large-v3-turbo") != NULL);
+    CHECK(strstr((char *)body, "name=\"temperature\"") != NULL);
+    CHECK(strstr((char *)body, "name=\"response_format\"") != NULL);
+    CHECK(strstr((char *)body, "verbose_json") != NULL);
+    CHECK(strstr((char *)body, "filename=\"audio.wav\"") != NULL);
+    CHECK(memcmp(body + body_len - strlen("--BOUND--\r\n"), "--BOUND--\r\n",
+                 strlen("--BOUND--\r\n")) == 0);
+    CHECK(joshu_groq_build_transcription_body("BOUND", wav, sizeof(wav),
+                                              "whisper-large-v3-turbo", body, 16,
+                                              &body_len) == ESP_ERR_INVALID_SIZE);
+    CHECK(body_len == 0);
+}
+
 int main(void)
 {
     test_state_machine();
@@ -205,6 +312,8 @@ int main(void)
     test_navigation();
     test_character_manifest();
     test_cloud_protocol();
+    test_groq_wav_and_resample();
+    test_groq_codec();
 
     printf("%d checks, %d failures\n", s_checks, s_failures);
     return s_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

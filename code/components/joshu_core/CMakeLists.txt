@@ -19,6 +19,8 @@ idf_component_register(
         joshu_notifications
         joshu_network
         joshu_cloud_client
+        joshu_secrets
+        joshu_groq
         joshu_ota
         esp_timer
         esp_event

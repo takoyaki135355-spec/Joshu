@@ -45,6 +45,8 @@ typedef enum {
     JOSHU_EVT_UI_HOME,
     JOSHU_EVT_USER_ACTIVITY,
     JOSHU_EVT_SYSTEM_DEGRADED,
+    JOSHU_EVT_AI_PROVIDER_READY,
+    JOSHU_EVT_PAIRING_FAILED,
 } joshu_event_id_t;
 
 typedef struct {

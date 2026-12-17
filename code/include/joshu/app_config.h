@@ -60,3 +60,22 @@
 #ifndef JOSHU_CLOUD_ENABLE_TRANSPORT
 #define JOSHU_CLOUD_ENABLE_TRANSPORT 0
 #endif
+
+/* Direct Groq API used after the device pairs with the owner's laptop and
+ * stores the key in NVS (joshu_secrets). The key is never a compile-time
+ * constant; only public endpoints, model names and voice are listed here. */
+#ifndef JOSHU_GROQ_API_BASE_URL
+#define JOSHU_GROQ_API_BASE_URL "https://api.groq.com/openai/v1"
+#endif
+#ifndef JOSHU_GROQ_STT_MODEL
+#define JOSHU_GROQ_STT_MODEL "whisper-large-v3-turbo"
+#endif
+#ifndef JOSHU_GROQ_ASSISTANT_MODEL
+#define JOSHU_GROQ_ASSISTANT_MODEL "openai/gpt-oss-120b"
+#endif
+#ifndef JOSHU_GROQ_TTS_MODEL
+#define JOSHU_GROQ_TTS_MODEL "canopylabs/orpheus-v1-english"
+#endif
+#ifndef JOSHU_GROQ_TTS_VOICE
+#define JOSHU_GROQ_TTS_VOICE "autumn"
+#endif

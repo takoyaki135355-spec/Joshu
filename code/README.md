@@ -39,8 +39,9 @@ project in this folder. PlatformIO owns build/upload/monitor.
 | ESP-SR / WakeNet | **not integrated** | Custom "josh" model is a blocker (Milestone 5). |
 | LVGL | **not used** | Q093 is unselected; the UI is a small native RGB565 renderer. Replaceable behind `joshu_ui_draw.h`. |
 | cJSON | ESP-IDF `json` component | Used for manifests, backups and cloud protocol. |
-| Local English TTS | **none selected** | Q100 blocker (Milestone 7). |
-| Cloud STT/AI/weather/calendar/music | **none selected** | Provider adapters return "not configured". |
+| Local English TTS | **none selected** | Q100 blocker (Milestone 7); firmware local path stays unavailable. |
+| STT / reasoning / TTS | Groq | `whisper-large-v3-turbo`, `openai/gpt-oss-120b`, `canopylabs/orpheus-v1-english` (voice `autumn`). Backend uses `GROQ_API_KEY`; device pairs once with the laptop broker, stores the key in NVS (`joshu_secrets`) and then calls Groq directly. |
+| Weather/calendar/music providers | **none selected** | Provider adapters return "not configured". |
 | Google Home companion | **no app yet** | Android/iOS Home SDK route is blocked pending approval. |
 
 ## Layout
@@ -84,18 +85,25 @@ PlatformIO compiles only `src/` and `components/`. `services/`, `tools/`,
 | `joshu_app_api` | Static app descriptor and registry. Host-testable. |
 | `joshu_apps` | Nine first-release apps; unavailable providers say so explicitly. |
 | `joshu_notifications` | Priority notification queue + ESP wrapper. Host-tested queue. |
-| `joshu_network` | SoftAP browser provisioning, station reconnect with backoff, SNTP. |
+| `joshu_network` | SoftAP browser provisioning (Wi-Fi + optional laptop address/pairing code), station reconnect with backoff, SNTP. |
+| `joshu_secrets` | Dedicated NVS namespace for the paired Groq key and laptop pairing config. |
+| `joshu_groq` | Laptop pairing claim plus direct Groq STT, streamed reasoning and Orpheus TTS (HTTPS + cert bundle, SSE, WAV decode/resample). Host-tested codec. |
 | `joshu_cloud_client` | Versioned protocol codec; transport disabled until device auth exists. Host-tested parser. |
-| `joshu_voice` | VAD, wake-word boundary, voice session, local TTS boundary. Wake/TTS report unavailable. |
+| `joshu_voice` | VAD, wake-word boundary, utterance capture, voice session, TTS boundary. Wake model still unavailable; TTS uses Groq when paired. |
 | `joshu_ota` | Manifest validation, rollback-safe app-valid call; no update endpoint yet. |
 | `joshu_core` | Ordered boot sequence, event routing, sleep timer, status publishing, graceful degradation. |
 
 ## Boot sequence
 
-`joshu_core_init()` performs: diagnostics → NVS/settings → SD mount → displays
-→ input → character → apps → notifications → UI → network → voice → cloud →
-OTA. NVS failure is fatal. Display, SD, network, cloud, wake-word and TTS
-failures degrade the device instead of faking success.
+`joshu_core_init()` performs: diagnostics → NVS/settings → Groq key load → SD
+mount → displays → input → character → apps → notifications → UI → network →
+voice → cloud → OTA. NVS failure is fatal. Display, SD, network, cloud,
+wake-word and TTS failures degrade the device instead of faking success.
+
+On Wi-Fi connect, if no Groq key is stored and the provisioning page supplied a
+laptop address and pairing code, a background task claims the key from the
+laptop broker (`POST /v1/pair/key`) and stores it in NVS. From then on the
+device calls Groq directly; voice turns run STT → reasoning → TTS in a task.
 
 `joshu_core_start()` then registers events, starts input/UI/character/network
 tasks, starts voice only when a wake model exists, enters
@@ -109,7 +117,10 @@ startup, and enters the clock/idle state.
 - The GPIO only reports switch position; `joshu_input_mic_privacy_engaged()`
   reads the physical state.
 - On privacy engagement, capture stops, buffered audio is flushed, wake/TTS
-  session state is dropped and the character shows the privacy expression.
+  session state is dropped, and both displays show only the privacy avatar—
+  the main screen suppresses the clock, apps, notifications and diagnostics
+  until the switch is released.
+- The privacy avatar is never shown while the switch is released.
 - No audio is uploaded before local wake-word detection. When the wake model is
   missing, voice capture does not start at all.
 - Conversation text and audio are RAM-only. Diagnostics never include
@@ -171,8 +182,9 @@ CI builds firmware and runs the host suites; see `.github/workflows/ci.yml`.
 ## Known blockers (do not fake)
 
 1. **Local English TTS (Q100).** ESP-SR synthesis is documented as Chinese-only
-   and no separate local English engine has been benchmarked. `speech_output.c`
-   reports unavailable; there is no cloud fallback because Q100 chose local.
+   and no separate local English engine has been benchmarked. The owner opted
+   into Groq cloud TTS via the paired key; `speech_output.c` uses it when
+   paired and reports unavailable otherwise. Local synthesis remains unselected.
 2. **Google Home control (Q022–Q023).** Home APIs are Android/iOS SDKs. A
    companion app relay is required; `services/google_home_companion/` is a
    placeholder with the required module design, not an app.
@@ -185,9 +197,13 @@ CI builds firmware and runs the host suites; see `.github/workflows/ci.yml`.
 5. **N16R8 board profile.** The custom manifest declares 16 MB flash / 8 MB
    octal PSRAM and boot validates the detected capacity. Verify on the actual
    DFR0975 module before trusting OTA slot sizes.
-6. **Cloud providers.** STT, AI, weather, calendar, music, diagnostics sink and
-   OTA publishing are unselected. The backend adapters and firmware protocol
-   codec exist, but no live provider is contacted.
+6. **Cloud providers.** STT, reasoning and TTS are Groq: the backend uses
+   `GROQ_API_KEY` and also brokers a one-time pairing claim so the device can
+   store the key in NVS and call Groq directly while the laptop is off. The
+   backend WSS transport remains disabled (device registration/token storage
+   not provisioned), and the device pairing flow is implemented but not yet
+   exercised on hardware. Weather, calendar, music, diagnostics sink and OTA
+   publishing remain unselected.
 7. **Q092–Q095 architecture.** Recommendations are implemented (FreeRTOS +
    queues, native renderer instead of LVGL, static apps, hybrid event/direct
    calls) but not user-confirmed. Replace LVGL behind the UI API if accepted.
@@ -203,7 +219,9 @@ CI builds firmware and runs the host suites; see `.github/workflows/ci.yml`.
     present, but with flash encryption off the Kconfig key-protection choice
     falls back to the HMAC scheme, which burns an eFuse block on first boot.
     Flash encryption plus the provisioning/reflash workflow must be chosen and
-    tested on the prototype before enabling `CONFIG_NVS_ENCRYPTION`.
+    tested on the prototype before enabling `CONFIG_NVS_ENCRYPTION`. The owner
+    explicitly accepted that the paired Groq key is stored in plaintext NVS in
+    the meantime (see "Secrets policy").
 
 ## Other open items
 
@@ -217,7 +235,11 @@ wake model, and OTA manual-approval semantics.
 Never commit `.env`, provider keys, OAuth tokens, Wi-Fi passwords,
 certificates, device tokens or local `sdkconfig`. `.gitignore` covers the
 common paths, but review every diff. `include/config.h` is intentionally
-boring: names and product constants only.
+boring: names and product constants only. The paired Groq key lives in NVS
+namespace `joshu_secrets`, never in firmware constants, SD card or settings
+backups; the backend prints a pairing code at startup so an arbitrary LAN host
+cannot claim it. Because NVS encryption is off, flash readout exposes the key:
+treat the prototype as owner-controlled hardware.
 
 ## Recovery
 

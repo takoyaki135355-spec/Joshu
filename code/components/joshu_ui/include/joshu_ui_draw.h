@@ -32,6 +32,11 @@ void joshu_ui_draw_text_centered(int center_x, int y, const char *text, uint16_t
                                  int scale);
 void joshu_ui_draw_hline(int x, int y, int width, uint16_t color);
 
+/* Draw an RGB565 bitmap scaled with nearest-neighbour sampling into the
+ * destination rectangle. Source and destination are clipped safely. */
+void joshu_ui_draw_rgb565_scaled(const uint16_t *pixels, int src_width, int src_height,
+                                 int dst_x, int dst_y, int dst_width, int dst_height);
+
 /* Push the composed framebuffer to the main panel. */
 esp_err_t joshu_ui_draw_flush(void);
 

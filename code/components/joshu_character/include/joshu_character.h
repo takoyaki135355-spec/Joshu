@@ -52,6 +52,13 @@ joshu_char_state_t joshu_character_get_state(void);
 
 bool joshu_character_assets_ready(void);
 
+/* Render the first frame of a state into a caller-owned 240x240 RGB565
+ * buffer. Uses the microSD asset when present and the generated fallback
+ * otherwise. The caller must provide at least 240*240*sizeof(uint16_t)
+ * bytes. */
+esp_err_t joshu_character_render_frame(joshu_char_state_t state, uint16_t *buffer,
+                                       size_t buffer_bytes);
+
 /* State-to-animation mapping, also used by tests. Returns NULL when the
  * state has no asset name (never for the states in this enum). */
 const char *joshu_character_animation_name(joshu_char_state_t state);

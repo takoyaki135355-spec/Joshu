@@ -1,5 +1,6 @@
 #include "joshu_ui_draw.h"
 
+#include <stdint.h>
 #include <string.h>
 
 #include "esp_heap_caps.h"
@@ -103,6 +104,39 @@ void joshu_ui_draw_fill_rect(int x, int y, int width, int height, uint16_t color
 void joshu_ui_draw_hline(int x, int y, int width, uint16_t color)
 {
     joshu_ui_draw_fill_rect(x, y, width, 1, color);
+}
+
+void joshu_ui_draw_rgb565_scaled(const uint16_t *pixels, int src_width, int src_height,
+                                 int dst_x, int dst_y, int dst_width, int dst_height)
+{
+    if (s_framebuffer == NULL || pixels == NULL || src_width <= 0 || src_height <= 0 ||
+        dst_width <= 0 || dst_height <= 0) {
+        return;
+    }
+
+    for (int row = 0; row < dst_height; ++row) {
+        int y = dst_y + row;
+        if (y < 0 || y >= (int)s_height) {
+            continue;
+        }
+        int src_y = (int)(((int64_t)row * src_height) / dst_height);
+        if (src_y >= src_height) {
+            src_y = src_height - 1;
+        }
+        const uint16_t *src_row = &pixels[(size_t)src_y * src_width];
+        uint16_t *dst_row = &s_framebuffer[(size_t)y * s_width];
+        for (int col = 0; col < dst_width; ++col) {
+            int x = dst_x + col;
+            if (x < 0 || x >= (int)s_width) {
+                continue;
+            }
+            int src_x = (int)(((int64_t)col * src_width) / dst_width);
+            if (src_x >= src_width) {
+                src_x = src_width - 1;
+            }
+            dst_row[x] = src_row[src_x];
+        }
+    }
 }
 
 void joshu_ui_draw_rect(int x, int y, int width, int height, uint16_t color)

@@ -8,6 +8,7 @@ idf_component_register(
         joshu_config
         joshu_events
         joshu_storage
+        joshu_secrets
         joshu_cloud_client
         esp_wifi
         esp_netif

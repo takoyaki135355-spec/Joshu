@@ -12,6 +12,7 @@ idf_component_register(
         joshu_audio
         joshu_storage
         joshu_diagnostics
+        joshu_groq
         esp_timer
         log
 )

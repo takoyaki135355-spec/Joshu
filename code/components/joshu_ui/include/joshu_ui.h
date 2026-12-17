@@ -35,6 +35,7 @@ void joshu_ui_request_redraw(void);
 void joshu_ui_set_status(const joshu_ui_status_t *status);
 
 /* Safe snapshots for other components. */
+bool joshu_ui_privacy_active(void);
 bool joshu_ui_app_active(void);
 bool joshu_ui_at_home_idle(void);
 esp_err_t joshu_ui_get_settings_copy(joshu_settings_t *out);

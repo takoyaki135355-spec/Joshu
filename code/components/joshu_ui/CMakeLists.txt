@@ -5,12 +5,15 @@ idf_component_register(
         "ui_font.c"
         "ui_navigation.c"
         "screens/home.c"
+        "screens/privacy.c"
         "screens/diagnostics.c"
     INCLUDE_DIRS "include" "."
     REQUIRES
         joshu_config
         joshu_events
         joshu_app_api
+        joshu_character
+        joshu_input
         joshu_display
         joshu_storage
         joshu_notifications

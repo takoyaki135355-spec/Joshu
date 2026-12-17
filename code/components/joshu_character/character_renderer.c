@@ -198,7 +198,7 @@ esp_err_t joshu_character_init(void)
         ESP_LOGW(TAG, "No microSD; generated fallback character art will be used");
     }
 
-    render_fallback(JOSHU_CHAR_STARTUP, s_frame);
+    (void)joshu_character_render_frame(s_state, s_frame, FRAME_BYTES);
     if (joshu_display_ready(JOSHU_DISPLAY_CHARACTER)) {
         joshu_display_character_blit_rgb565(0, 0, 240, 240, s_frame);
     }
@@ -208,6 +208,32 @@ esp_err_t joshu_character_init(void)
 bool joshu_character_assets_ready(void)
 {
     return s_manifest_ready;
+}
+
+esp_err_t joshu_character_render_frame(joshu_char_state_t state, uint16_t *buffer,
+                                       size_t buffer_bytes)
+{
+    if (buffer == NULL || buffer_bytes < FRAME_BYTES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    const char *name = joshu_character_animation_name(state);
+    const joshu_character_animation_t *animation =
+        s_manifest_ready ? joshu_character_manifest_find(&s_manifest, name) : NULL;
+
+    if (animation != NULL && animation->frames > 0) {
+        char path[128];
+        snprintf(path, sizeof(path), "%s/frame_000.rgb565", animation->path);
+        size_t bytes = 0;
+        esp_err_t err = joshu_storage_read_character_asset(path, buffer, FRAME_BYTES,
+                                                            &bytes);
+        if (err == ESP_OK && bytes == FRAME_BYTES) {
+            return ESP_OK;
+        }
+    }
+
+    render_fallback(state, buffer);
+    return ESP_OK;
 }
 
 static void character_task(void *arg)

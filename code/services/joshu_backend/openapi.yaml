@@ -1,10 +1,13 @@
 openapi: 3.1.0
 info:
-  title: Joshu device API (scaffold)
-  version: 0.1.0
+  title: Joshu device API
+  version: 0.3.0
   description: >
-    Illustrative contract from Joshu Code Implementation Guide v1.1 §13.3.
-    Provider and OTA endpoints are not implemented until selections are made.
+    Contract from Joshu Code Implementation Guide v1.1 §13.3. STT, reasoning and
+    TTS use Groq models. The backend can proxy them, and also brokers a one-time
+    pairing claim so the owner's device can store the key in its own NVS and
+    call Groq directly. Weather/calendar/music and OTA publication remain
+    unconfigured.
 servers:
   - url: https://api.example.invalid
 paths:
@@ -59,11 +62,149 @@ paths:
         "401": { description: Invalid device token }
   /v1/device/config:
     get:
-      summary: Fetch device configuration (provider selection pending)
+      summary: Fetch device configuration and non-secret provider status
       security: [{ bearerAuth: [] }]
       responses:
-        "200": { description: Configuration envelope }
-        "501": { description: Provider contract unresolved }
+        "200": { description: Configuration envelope with provider status }
+  /v1/pair/status:
+    get:
+      summary: Non-secret pairing availability (never the code or key)
+      responses:
+        "200":
+          description: Pairing status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available, open, expires_at]
+                properties:
+                  available: { type: boolean }
+                  open: { type: boolean }
+                  expires_at: { type: number }
+  /v1/pair/key:
+    post:
+      summary: Hand the owner's Groq key to a device presenting the pairing code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_id, pairing_code]
+              properties:
+                device_id: { type: string, maxLength: 64 }
+                pairing_code: { type: string }
+      responses:
+        "200":
+          description: Key and model names for the device to store in NVS
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [api_key, expires_at, models]
+                properties:
+                  api_key: { type: string }
+                  expires_at: { type: number }
+                  models:
+                    type: object
+                    properties:
+                      stt: { type: string }
+                      assistant: { type: string }
+                      tts: { type: string }
+                      tts_voice: { type: string }
+        "403": { description: Wrong or expired pairing code }
+        "503": { description: GROQ_API_KEY not configured on the backend }
+  /v1/voice/transcribe:
+    post:
+      summary: Transcribe uploaded audio with Groq whisper-large-v3-turbo
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: filename
+          in: query
+          schema: { type: string, default: audio.wav }
+        - name: language
+          in: query
+          schema: { type: string }
+        - name: prompt
+          in: query
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+          audio/wav:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Transcript
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties:
+                  text: { type: string }
+        "400": { description: Empty or invalid audio }
+        "401": { description: Missing or invalid session }
+        "413": { description: Audio exceeds size limit }
+        "429": { description: Provider rate limited }
+        "502": { description: Provider unavailable }
+        "503": { description: GROQ_API_KEY not configured }
+        "504": { description: Provider timeout }
+  /v1/assistant/reply:
+    post:
+      summary: Stream a reasoning reply with Groq openai/gpt-oss-120b
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplyRequest"
+      responses:
+        "200":
+          description: >
+            JSON when stream is false; Server-Sent Events containing
+            protocol envelopes (assistant.delta, assistant.done,
+            request.error) terminated by [DONE] when stream is true.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReplyResponse"
+            text/event-stream:
+              schema: { type: string }
+        "400": { description: Missing transcript }
+        "401": { description: Missing or invalid session }
+        "429": { description: Provider rate limited }
+        "502": { description: Provider unavailable }
+        "503": { description: GROQ_API_KEY not configured }
+        "504": { description: Provider timeout }
+  /v1/voice/speak:
+    post:
+      summary: Synthesize speech with Groq canopylabs/orpheus-v1-english
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 4096 }
+      responses:
+        "200":
+          description: WAV audio
+          content:
+            audio/wav:
+              schema: { type: string, format: binary }
+        "400": { description: Empty or invalid text }
+        "401": { description: Missing or invalid session }
+        "429": { description: Provider rate limited }
+        "502": { description: Provider unavailable }
+        "503": { description: GROQ_API_KEY not configured }
+        "504": { description: Provider timeout }
   /v1/device/backup:
     post:
       summary: Validate and store a settings backup
@@ -117,8 +258,11 @@ paths:
     get:
       summary: WebSocket upgrade for voice streaming and control
       description: >
-        WSS only. Binary frames carry PCM16LE audio after device wake;
-        JSON frames carry the versioned control envelope.
+        WSS in production. Binary frames carry PCM16LE 16 kHz mono audio
+        between voice.start and voice.end; JSON frames carry the versioned
+        control envelope. voice.end runs STT then streams assistant.delta
+        frames followed by assistant.done. Audio is buffered in RAM only and
+        never stored.
       responses:
         "101": { description: Switching protocols }
         "401": { description: Invalid session }
@@ -139,6 +283,21 @@ components:
           type: object
           description: User-approved settings only; no passwords or tokens.
         sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+    ReplyRequest:
+      type: object
+      required: [transcript]
+      properties:
+        transcript: { type: string }
+        context:
+          type: array
+          items: { type: string }
+        stream: { type: boolean, default: false }
+    ReplyResponse:
+      type: object
+      required: [request_id, text]
+      properties:
+        request_id: { type: string }
+        text: { type: string }
     ErrorRecord:
       type: object
       required: [subsystem, severity, code]

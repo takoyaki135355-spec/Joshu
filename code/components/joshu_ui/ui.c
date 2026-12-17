@@ -18,6 +18,7 @@
 #include "joshu_app.h"
 #include "joshu_diagnostics.h"
 #include "joshu_display.h"
+#include "joshu_input.h"
 #include "joshu_notifications.h"
 #include "joshu_storage.h"
 
@@ -50,7 +51,7 @@ typedef struct {
     uint8_t event_data[UI_EVENT_PAYLOAD_MAX];
 } ui_cmd_t;
 
-static joshu_ui_state_t s_ui;
+static joshu_ui_context_t s_ui;
 static SemaphoreHandle_t s_lock;
 static QueueHandle_t s_queue;
 static TaskHandle_t s_task;
@@ -58,7 +59,7 @@ static volatile bool s_running;
 static bool s_dirty;
 static bool s_started;
 
-joshu_ui_state_t *joshu_ui_state(void)
+joshu_ui_context_t *joshu_ui_state(void)
 {
     return &s_ui;
 }
@@ -205,8 +206,34 @@ static void handle_app_event(int32_t id, void *data)
     }
 }
 
+static void set_privacy_engaged(bool engaged)
+{
+    if (engaged == s_ui.privacy_engaged) {
+        return;
+    }
+    s_ui.privacy_engaged = engaged;
+    if (engaged) {
+        /* Drop any foreground app and never return to it after release. */
+        close_current_app();
+        s_dirty = true;
+    } else {
+        show_home_internal();
+    }
+}
+
 static void handle_event(int32_t id, const uint8_t *data, size_t size)
 {
+    if (id == JOSHU_EVT_MIC_PRIVACY_CHANGED) {
+        bool engaged = s_ui.privacy_engaged;
+        if (data != NULL && size >= sizeof(joshu_privacy_event_t)) {
+            engaged = ((const joshu_privacy_event_t *)data)->muted;
+        }
+        set_privacy_engaged(engaged);
+        return;
+    }
+    if (s_ui.privacy_engaged) {
+        return;
+    }
     (void)size;
     switch (id) {
     case JOSHU_EVT_ENCODER_ROTATED: {
@@ -283,6 +310,10 @@ static void handle_event(int32_t id, const uint8_t *data, size_t size)
 
 static void process_command(const ui_cmd_t *cmd)
 {
+    if (s_ui.privacy_engaged && cmd->type != UI_CMD_EVENT &&
+        cmd->type != UI_CMD_STATUS && cmd->type != UI_CMD_REDRAW) {
+        return;
+    }
     switch (cmd->type) {
     case UI_CMD_HOME:
         show_home_internal();
@@ -291,7 +322,7 @@ static void process_command(const ui_cmd_t *cmd)
         open_app_internal(cmd->app_id);
         break;
     case UI_CMD_SHOW_NOTIFICATION:
-        if (!joshu_ui_app_active()) {
+        if (!s_ui.privacy_engaged && !joshu_ui_app_active()) {
             s_ui.notification = cmd->notification;
             s_ui.view = JOSHU_VIEW_NOTIFICATION;
             s_dirty = true;
@@ -333,27 +364,31 @@ static void process_command(const ui_cmd_t *cmd)
 
 static void render(void)
 {
-    joshu_ui_apply_theme();
-    switch (s_ui.view) {
-    case JOSHU_VIEW_CLOCK:
-        joshu_ui_screen_clock();
-        break;
-    case JOSHU_VIEW_NAV:
-        joshu_ui_screen_nav();
-        break;
-    case JOSHU_VIEW_APP:
-    case JOSHU_VIEW_SETTINGS:
-        joshu_ui_screen_app();
-        break;
-    case JOSHU_VIEW_NOTIFICATION:
-        joshu_ui_screen_notification();
-        break;
-    case JOSHU_VIEW_DIAGNOSTICS:
-        joshu_ui_screen_diagnostics();
-        break;
-    default:
-        joshu_ui_screen_clock();
-        break;
+    if (s_ui.privacy_engaged) {
+        joshu_ui_screen_privacy();
+    } else {
+        joshu_ui_apply_theme();
+        switch (s_ui.view) {
+        case JOSHU_VIEW_CLOCK:
+            joshu_ui_screen_clock();
+            break;
+        case JOSHU_VIEW_NAV:
+            joshu_ui_screen_nav();
+            break;
+        case JOSHU_VIEW_APP:
+        case JOSHU_VIEW_SETTINGS:
+            joshu_ui_screen_app();
+            break;
+        case JOSHU_VIEW_NOTIFICATION:
+            joshu_ui_screen_notification();
+            break;
+        case JOSHU_VIEW_DIAGNOSTICS:
+            joshu_ui_screen_diagnostics();
+            break;
+        default:
+            joshu_ui_screen_clock();
+            break;
+        }
     }
 
     esp_err_t err = joshu_ui_draw_flush();
@@ -365,7 +400,7 @@ static void render(void)
 
 static void maybe_auto_home(uint32_t now)
 {
-    if (!s_ui.settings_valid) {
+    if (!s_ui.settings_valid || s_ui.privacy_engaged) {
         return;
     }
     if (s_ui.view == JOSHU_VIEW_CLOCK) {
@@ -398,6 +433,8 @@ static void ui_task(void *arg)
         }
 
         uint32_t now = now_ms();
+        /* The physical switch is authoritative even if an event is lost. */
+        set_privacy_engaged(joshu_input_mic_privacy_engaged());
         maybe_auto_home(now);
 
         struct tm tm_now;
@@ -409,16 +446,18 @@ static void ui_task(void *arg)
         }
         if (clock_key != last_clock_key) {
             last_clock_key = clock_key;
-            if (s_ui.view == JOSHU_VIEW_CLOCK) {
+            if (!s_ui.privacy_engaged && s_ui.view == JOSHU_VIEW_CLOCK) {
                 s_dirty = true;
             }
         }
 
         if ((uint32_t)(now - last_brightness_ms) >= 60000U) {
             last_brightness_ms = now;
-            joshu_ui_apply_theme();
+            if (!s_ui.privacy_engaged) {
+                joshu_ui_apply_theme();
+            }
             joshu_ui_apply_brightness();
-            if (s_ui.view == JOSHU_VIEW_CLOCK) {
+            if (!s_ui.privacy_engaged && s_ui.view == JOSHU_VIEW_CLOCK) {
                 s_dirty = true;
             }
         }
@@ -499,6 +538,7 @@ esp_err_t joshu_ui_init(void)
 
     memset(&s_ui, 0, sizeof(s_ui));
     s_ui.view = JOSHU_VIEW_CLOCK;
+    s_ui.privacy_engaged = joshu_input_mic_privacy_engaged();
     s_ui.last_activity_ms = now_ms();
 
     esp_err_t err = joshu_storage_load_settings(&s_ui.settings);
@@ -620,6 +660,17 @@ void joshu_ui_set_status(const joshu_ui_status_t *status)
     }
 }
 
+bool joshu_ui_privacy_active(void)
+{
+    if (s_lock == NULL) {
+        return false;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool active = s_ui.privacy_engaged;
+    xSemaphoreGive(s_lock);
+    return active;
+}
+
 bool joshu_ui_app_active(void)
 {
     if (s_lock == NULL) {
@@ -637,7 +688,7 @@ bool joshu_ui_at_home_idle(void)
         return false;
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    bool idle = s_ui.view == JOSHU_VIEW_CLOCK;
+    bool idle = !s_ui.privacy_engaged && s_ui.view == JOSHU_VIEW_CLOCK;
     xSemaphoreGive(s_lock);
     return idle;
 }

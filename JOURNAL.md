@@ -365,3 +365,30 @@ also working on some more art!
 
 **Total time spent: 9h**
 
+## December 17, 2026: Day 7
+
+Ill improve the code today
+
+i added the apis
+
+ill change the logic on how the api keys are fetched and stored
+
+now im fixing the logic on the confused emote, it didn't stop displaying
+
+made the only the privacy avatar show while in privacy mode
+
+now ill draw all the avatar states
+
+![confused](images/avatar/confused/frame_000.png)
+![idle](images/avatar/idle/frame_000.png)
+![listening](images/avatar/listening/frame_000.png)
+![privacy](images/avatar/privacy/frame_000.png)
+![sleep](images/avatar/sleep/frame_000.png)
+![speaking](images/avatar/speaking/frame_000.png)
+![startup](images/avatar/startup/frame_000.png)
+![thinking](images/avatar/thinking/frame_000.png)
+![wake](images/avatar/wake/frame_000.png)
+
+all in a good days work
+
+**Total time spent: 7h**

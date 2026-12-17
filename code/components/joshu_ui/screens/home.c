@@ -46,7 +46,7 @@ void joshu_ui_screen_clock(void)
 
 void joshu_ui_screen_nav(void)
 {
-    joshu_ui_state_t *ui = joshu_ui_state();
+    joshu_ui_context_t *ui = joshu_ui_state();
     size_t count = joshu_app_registry_count();
 
     joshu_ui_draw_clear();
@@ -100,7 +100,7 @@ void joshu_ui_screen_nav(void)
 
 void joshu_ui_screen_app(void)
 {
-    joshu_ui_state_t *ui = joshu_ui_state();
+    joshu_ui_context_t *ui = joshu_ui_state();
     if (ui->app == NULL) {
         return;
     }
@@ -127,7 +127,7 @@ void joshu_ui_screen_app(void)
 
 void joshu_ui_screen_notification(void)
 {
-    joshu_ui_state_t *ui = joshu_ui_state();
+    joshu_ui_context_t *ui = joshu_ui_state();
     joshu_ui_draw_clear();
     joshu_ui_draw_fill_rect(0, 0, joshu_ui_width(), joshu_ui_height(),
                             joshu_ui_color_panel());
