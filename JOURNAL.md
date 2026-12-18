@@ -392,3 +392,13 @@ now ill draw all the avatar states
 all in a good days work
 
 **Total time spent: 7h**
+
+## December 18, 2026: Day 8
+
+Today I started working on drawing the wiring diagram, 
+
+I spent time double checking everything I need to ship,
+
+I added a hole for the privacy button on the body and I added an sdcard reader to the assembly.
+
+**Total time spent: 3h**

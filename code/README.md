@@ -60,6 +60,7 @@ code/
 ├── components/                 # firmware components (compiled)
 ├── services/                   # separate backend + companion placeholder (not compiled)
 ├── tools/avatar_pack/          # PNG -> RGB565 microSD pack builder
+├── docs/                       # wiring diagram (WIRING.md, wiring.svg/png)
 ├── test/                       # host C tests, avatar tool tests, fixtures
 └── generated/                  # host artefacts; sdcard/ is ignored
 ```
