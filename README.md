@@ -8,3 +8,4 @@ Images:
 ![image](https://cdn.hackclub.com/01a28895-168a-72c3-b72b-53c58e9535b6/2026-12-18_17-23-01.png)
 
 Wiring diagram:
+![image](./code/docs/wiring.svg)

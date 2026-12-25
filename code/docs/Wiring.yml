@@ -1,0 +1,512 @@
+metadata:
+  title: Joshu Prototype Wiring Harness
+  pn: JOSHU-PROTO-V1
+  revision: 0.1
+  notes: |
+    Derived from components/joshu_board/include/joshu_board_pins.h.
+    Prototype placeholder pin map — verify every GPIO and module silkscreen
+    against the physical build before soldering.
+
+options:
+  bgcolor: "#FFFFFF"
+  color_mode: SHORT
+  mini_bom_mode: true
+  template:
+    name: din-6771
+    papersize: A3
+
+connectors:
+  # ---------------------------------------------------------------------------
+  # Power input & distribution rails
+  # ---------------------------------------------------------------------------
+  PSU_USBC:
+    type: USB-C 5V/2A adapter
+    pins: [1, 2]
+    pinlabels: [5V, GND]
+    notes: Main power input. Use BOM buck converter (set to 5.0V) if source > 5V.
+
+  PWR_SW:
+    type: Power switch
+    subtype: SPST inline
+    pins: [1, 2]
+    pinlabels: [IN, OUT]
+    notes: Cuts 5V input rail.
+
+  RAIL_5V:
+    type: Power rail
+    subtype: 5V DC bus
+    style: simple
+    show_pincount: false
+    pins: [1, 2, 3]
+    pinlabels: [IN_SW, TO_MCU, TO_AMP]
+    notes: Add ~100 µF bulk cap at inlet and ~470 µF near amplifier.
+
+  RAIL_3V3:
+    type: Power rail
+    subtype: 3.3V DC bus
+    style: simple
+    show_pincount: false
+    pins: [1, 2, 3, 4, 5, 6, 7]
+    pinlabels: [FROM_MCU, TO_TFT_MAIN, TO_TFT_ROUND, TO_TFT_ROUND_BLK, TO_ENC, TO_PRIV_COM, TO_LED_ANODE]
+    notes: Supplied by FireBeetle 2 3V3 output.
+
+  RAIL_GND:
+    type: Power rail
+    subtype: Common GND
+    style: simple
+    show_pincount: false
+    pins: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    pinlabels: [PSU, MCU, TFT_MAIN, TFT_ROUND, TFT_ROUND_CS, ENC, MIC, MIC_LR, AMP, SENSE_PD, LED_EMIT]
+    notes: All grounds must be common.
+
+  # ---------------------------------------------------------------------------
+  # Main controller
+  # ---------------------------------------------------------------------------
+  ESP32_S3:
+    type: FireBeetle 2 ESP32-S3
+    pins:
+      - 1   # VIN
+      - 2   # 3V3
+      - 3   # GND
+      - 4   # GPIO10
+      - 5   # GPIO8
+      - 6   # GPIO9
+      - 7   # GPIO11
+      - 8   # GPIO12
+      - 9   # GPIO48
+      - 10  # GPIO14
+      - 11  # GPIO13
+      - 12  # GPIO21
+      - 13  # GPIO47
+      - 14  # GPIO4
+      - 15  # GPIO5
+      - 16  # GPIO6
+      - 17  # GPIO16
+      - 18  # GPIO17
+      - 19  # GPIO18
+      - 20  # GPIO38
+      - 21  # GPIO39
+      - 22  # GPIO40
+      - 23  # GPIO41
+      - 24  # GPIO7
+      - 25  # GPIO15
+    pinlabels:
+      - VIN (5V)
+      - 3V3 OUT
+      - GND
+      - GPIO10 (MAIN_CS)
+      - GPIO8 (MAIN_RST)
+      - GPIO9 (MAIN_DC)
+      - GPIO11 (MAIN_MOSI/SPI2)
+      - GPIO12 (MAIN_SCLK/SPI2)
+      - GPIO48 (MAIN_BL PWM)
+      - GPIO14 (ROUND_SCLK/SPI3)
+      - GPIO13 (ROUND_MOSI/SPI3)
+      - GPIO21 (ROUND_RST)
+      - GPIO47 (ROUND_DC)
+      - GPIO4 (ENCODER_A)
+      - GPIO5 (ENCODER_B)
+      - GPIO6 (ENCODER_BTN)
+      - GPIO16 (MIC_SCK/I2S0)
+      - GPIO17 (MIC_WS/I2S0)
+      - GPIO18 (MIC_SD/I2S0)
+      - GPIO38 (SPK_BCLK/I2S1)
+      - GPIO39 (SPK_LRC/I2S1)
+      - GPIO40 (SPK_DIN/I2S1)
+      - GPIO41 (SPK_SD/EN)
+      - GPIO7 (PRIV_SENSE IN)
+      - GPIO15 (LED_RING CTRL)
+    notes: |
+      Internal pull-ups enabled on GPIO4, GPIO5, GPIO6, and GPIO7.
+      Main TFT and round TFT must stay on separate SPI buses (SPI2 vs SPI3).
+
+  # ---------------------------------------------------------------------------
+  # Displays
+  # ---------------------------------------------------------------------------
+  TFT_MAIN:
+    type: 3.5" TFT Display
+    subtype: ILI9488-class (SPI2, no touch)
+    pins: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    pinlabels: [VCC, GND, CS, RESET, DC/RS, MOSI/SDI, SCK/SCL, LED/BL, MISO/SDO]
+    notes: |
+      Check module regulator/level-shifter requirements.
+      Use a transistor/MOSFET for LED/BL if module lacks an onboard driver.
+      MISO/SDO unused; touch pins unconnected.
+
+  TFT_ROUND:
+    type: 1.28" Round TFT
+    subtype: GC9A01 (SPI3)
+    pins: [1, 2, 3, 4, 5, 6, 7, 8]
+    pinlabels: [VCC, GND, SCL/SCK, SDA/MOSI, RES, DC, CS, BLK]
+    notes: |
+      JOSHU_PIN_ROUND_CS = -1 (tie CS low to GND if present).
+      No backlight GPIO; BLK stays on (3V3).
+
+  # ---------------------------------------------------------------------------
+  # User input
+  # ---------------------------------------------------------------------------
+  ENCODER:
+    type: EC11 Rotary Encoder
+    subtype: SEN0235 module
+    pins: [1, 2, 3, 4, 5]
+    pinlabels: [VCC, GND, A/CLK, B/DT, SW/BTN]
+    notes: For bare EC11, tie encoder & switch common pins to GND.
+
+  # ---------------------------------------------------------------------------
+  # Audio
+  # ---------------------------------------------------------------------------
+  MIC:
+    type: INMP441
+    subtype: I2S Microphone
+    pins: [1, 2, 3, 4, 5, 6]
+    pinlabels: [VDD, GND, SCK, WS, SD, L/R]
+    notes: |
+      3.3V ONLY — powered via privacy switch NC (physical disconnect).
+      L/R tied to GND (left channel, mono I2S RX).
+      Keep away from speaker/amplifier and power wiring.
+
+  AMP:
+    type: DFR0954
+    subtype: I2S Class-D Amplifier
+    pins: [1, 2, 3, 4, 5, 6, 7, 8]
+    pinlabels: [VIN, GND, BCLK, LRC/LRCLK, DIN, SD/EN, SPK+, SPK-]
+    notes: |
+      5V ONLY — do not power from 3V3.
+      Add ~470 µF bulk cap across VIN/GND + local decoupling.
+      Verify exact pin silkscreen on module.
+
+  SPEAKER:
+    type: Speaker
+    subtype: 4 Ω, 3 W
+    pins: [1, 2]
+    pinlabels: ["+", "-"]
+
+  # ---------------------------------------------------------------------------
+  # Privacy switch, sense divider, and LED ring driver
+  # ---------------------------------------------------------------------------
+  PRIV_SW:
+    type: Latching 16 mm Switch
+    subtype: NC contact (mic power cut)
+    pins: [1, 2]
+    pinlabels: [COM, NC]
+    notes: |
+      Released = NC closed (MIC powered, GPIO7 high).
+      Latched/pressed = NC open (MIC unpowered, GPIO7 pulled low).
+
+  RAIL_MIC_3V3:
+    type: Switched Power Rail
+    subtype: 3.3V MIC VDD (switched)
+    style: simple
+    show_pincount: false
+    pins: [1, 2, 3]
+    pinlabels: [FROM_SW_NC, TO_MIC_VDD, TO_SENSE]
+
+  SENSE_NET:
+    type: Resistor Network
+    subtype: 1 kΩ series + 4.7 kΩ pulldown (+ opt. 100 nF)
+    pins: [1, 2, 3]
+    pinlabels: [SW_3V3_IN, GPIO7_OUT, GND]
+    notes: |
+      1 kΩ series: SW_3V3_IN -> GPIO7_OUT.
+      4.7 kΩ pulldown: GPIO7_OUT -> GND.
+      Optional 100 nF cap: GPIO7_OUT -> GND for debounce.
+
+  LED_DRV:
+    type: NPN / N-MOSFET Driver
+    subtype: Low-side switch + 1 kΩ base R
+    pins: [1, 2, 3]
+    pinlabels: [BASE_IN, COLLECTOR, EMITTER]
+    notes: |
+      1 kΩ resistor between GPIO15 and transistor base (or gate).
+      GPIO15 driven HIGH when privacy is engaged.
+
+  LED_RING:
+    type: Privacy LED Ring
+    subtype: Common anode
+    pins: [1, 2]
+    pinlabels: [ANODE, CATHODE]
+    notes: Connect ANODE to 3V3 (or rated supply).
+
+cables:
+  # Power input & rails
+  W_PSU_5V:
+    category: bundle
+    wirecount: 1
+    colors: [RD]
+    wirelabels: [5V_RAW]
+
+  W_SW_5V:
+    category: bundle
+    wirecount: 1
+    colors: [RD]
+    wirelabels: [5V_SW]
+
+  W_PSU_GND:
+    category: bundle
+    wirecount: 1
+    colors: [BK]
+    wirelabels: [GND]
+
+  W_MCU_PWR:
+    category: bundle
+    wirecount: 3
+    colors: [RD, OG, BK]
+    wirelabels: [5V_VIN, 3V3_OUT, GND]
+
+  # Main TFT (SPI2)
+  W_TFT_MAIN_PWR:
+    category: bundle
+    wirecount: 2
+    colors: [OG, BK]
+    wirelabels: [3V3, GND]
+
+  W_TFT_MAIN_SIG:
+    category: bundle
+    wirecount: 6
+    colors: [YE, BN, VT, GN, BU, WH]
+    wirelabels: [CS, RESET, DC, MOSI, SCK, BL_PWM]
+
+  # Round TFT (SPI3)
+  W_TFT_ROUND_PWR:
+    category: bundle
+    wirecount: 4
+    colors: [OG, OG, BK, BK]
+    wirelabels: [VCC_3V3, BLK_3V3, GND, CS_LOW]
+
+  W_TFT_ROUND_SIG:
+    category: bundle
+    wirecount: 4
+    colors: [BU, GN, BN, VT]
+    wirelabels: [SCK, MOSI, RES, DC]
+
+  # EC11 rotary encoder
+  W_ENC_PWR:
+    category: bundle
+    wirecount: 2
+    colors: [OG, BK]
+    wirelabels: [3V3, GND]
+
+  W_ENC_SIG:
+    category: bundle
+    wirecount: 3
+    colors: [YE, GN, BU]
+    wirelabels: [A_CLK, B_DT, SW_BTN]
+
+  # INMP441 microphone
+  W_MIC_PWR:
+    category: bundle
+    wirecount: 1
+    colors: [PK]
+    wirelabels: [SW_3V3_MIC]
+
+  W_MIC_GND:
+    category: bundle
+    wirecount: 2
+    colors: [BK, BK]
+    wirelabels: [GND, LR_GND]
+
+  W_MIC_SIG:
+    category: bundle
+    wirecount: 3
+    colors: [BU, YE, GN]
+    wirelabels: [SCK, WS, SD]
+
+  # DFR0954 amplifier & speaker
+  W_AMP_PWR:
+    category: bundle
+    wirecount: 2
+    colors: [RD, BK]
+    wirelabels: [5V_VIN, GND]
+
+  W_AMP_SIG:
+    category: bundle
+    wirecount: 4
+    colors: [BU, YE, GN, VT]
+    wirelabels: [BCLK, LRC, DIN, SD_EN]
+
+  W_SPK:
+    category: bundle
+    wirecount: 2
+    colors: [RD, BK]
+    wirelabels: [SPK+, SPK-]
+
+  # Privacy switch, sense divider, and LED ring
+  W_PRIV_COM:
+    category: bundle
+    wirecount: 1
+    colors: [OG]
+    wirelabels: [3V3]
+
+  W_PRIV_NC:
+    category: bundle
+    wirecount: 1
+    colors: [PK]
+    wirelabels: [SW_3V3]
+
+  W_SENSE_IN:
+    category: bundle
+    wirecount: 1
+    colors: [PK]
+    wirelabels: [SW_3V3]
+
+  W_SENSE_GPIO:
+    category: bundle
+    wirecount: 1
+    colors: [GY]
+    wirelabels: [PRIV_SENSE]
+
+  W_SENSE_GND:
+    category: bundle
+    wirecount: 1
+    colors: [BK]
+    wirelabels: [GND]
+
+  W_LED_CTRL:
+    category: bundle
+    wirecount: 1
+    colors: [VT]
+    wirelabels: [LED_CTRL]
+
+  W_LED_EMIT:
+    category: bundle
+    wirecount: 1
+    colors: [BK]
+    wirelabels: [GND]
+
+  W_LED_ANODE:
+    category: bundle
+    wirecount: 1
+    colors: [OG]
+    wirelabels: [3V3]
+
+  W_LED_CATHODE:
+    category: bundle
+    wirecount: 1
+    colors: [WH]
+    wirelabels: [LED_K]
+
+connections:
+  # Power tree
+  - - PSU_USBC: [1]
+    - W_PSU_5V: [1]
+    - PWR_SW: [1]
+  - - PWR_SW: [2]
+    - W_SW_5V: [1]
+    - RAIL_5V: [1]
+  - - PSU_USBC: [2]
+    - W_PSU_GND: [1]
+    - RAIL_GND: [1]
+  - - RAIL_5V: [2]
+    - W_MCU_PWR: [1]
+    - ESP32_S3: [1]
+  - - ESP32_S3: [2]
+    - W_MCU_PWR: [2]
+    - RAIL_3V3: [1]
+  - - ESP32_S3: [3]
+    - W_MCU_PWR: [3]
+    - RAIL_GND: [2]
+
+  # 3.5" main TFT (ILI9488-class, SPI2)
+  - - RAIL_3V3: [2]
+    - W_TFT_MAIN_PWR: [1]
+    - TFT_MAIN: [1]
+  - - RAIL_GND: [3]
+    - W_TFT_MAIN_PWR: [2]
+    - TFT_MAIN: [2]
+  - - ESP32_S3: [4, 5, 6, 7, 8, 9]
+    - W_TFT_MAIN_SIG: [1, 2, 3, 4, 5, 6]
+    - TFT_MAIN: [3, 4, 5, 6, 7, 8]
+
+  # 1.28" round GC9A01 (SPI3)
+  - - RAIL_3V3: [3, 4]
+    - W_TFT_ROUND_PWR: [1, 2]
+    - TFT_ROUND: [1, 8]
+  - - RAIL_GND: [4, 5]
+    - W_TFT_ROUND_PWR: [3, 4]
+    - TFT_ROUND: [2, 7]
+  - - ESP32_S3: [10, 11, 12, 13]
+    - W_TFT_ROUND_SIG: [1, 2, 3, 4]
+    - TFT_ROUND: [3, 4, 5, 6]
+
+  # EC11 rotary encoder (SEN0235)
+  - - RAIL_3V3: [5]
+    - W_ENC_PWR: [1]
+    - ENCODER: [1]
+  - - RAIL_GND: [6]
+    - W_ENC_PWR: [2]
+    - ENCODER: [2]
+  - - ESP32_S3: [14, 15, 16]
+    - W_ENC_SIG: [1, 2, 3]
+    - ENCODER: [3, 4, 5]
+
+  # Privacy switch & switched 3.3V mic rail
+  - - RAIL_3V3: [6]
+    - W_PRIV_COM: [1]
+    - PRIV_SW: [1]
+  - - PRIV_SW: [2]
+    - W_PRIV_NC: [1]
+    - RAIL_MIC_3V3: [1]
+
+  # INMP441 I2S microphone
+  - - RAIL_MIC_3V3: [2]
+    - W_MIC_PWR: [1]
+    - MIC: [1]
+  - - RAIL_GND: [7, 8]
+    - W_MIC_GND: [1, 2]
+    - MIC: [2, 6]
+  - - ESP32_S3: [17, 18, 19]
+    - W_MIC_SIG: [1, 2, 3]
+    - MIC: [3, 4, 5]
+
+  # Privacy sense resistor network
+  - - RAIL_MIC_3V3: [3]
+    - W_SENSE_IN: [1]
+    - SENSE_NET: [1]
+  - - SENSE_NET: [2]
+    - W_SENSE_GPIO: [1]
+    - ESP32_S3: [24]
+  - - SENSE_NET: [3]
+    - W_SENSE_GND: [1]
+    - RAIL_GND: [10]
+
+  # DFR0954 I2S class-D amplifier & speaker
+  - - RAIL_5V: [3]
+    - W_AMP_PWR: [1]
+    - AMP: [1]
+  - - RAIL_GND: [9]
+    - W_AMP_PWR: [2]
+    - AMP: [2]
+  - - ESP32_S3: [20, 21, 22, 23]
+    - W_AMP_SIG: [1, 2, 3, 4]
+    - AMP: [3, 4, 5, 6]
+  - - AMP: [7, 8]
+    - W_SPK: [1, 2]
+    - SPEAKER: [1, 2]
+
+  # Privacy LED ring & low-side transistor driver
+  - - ESP32_S3: [25]
+    - W_LED_CTRL: [1]
+    - LED_DRV: [1]
+  - - LED_DRV: [3]
+    - W_LED_EMIT: [1]
+    - RAIL_GND: [11]
+  - - RAIL_3V3: [7]
+    - W_LED_ANODE: [1]
+    - LED_RING: [1]
+  - - LED_DRV: [2]
+    - W_LED_CATHODE: [1]
+    - LED_RING: [2]
+
+# -----------------------------------------------------------------------------
+# Future expansion (DISABLED in firmware: all SD pins defined as -1)
+# Uncomment and assign free GPIOs for CS & MISO in joshu_board_pins.h first.
+#
+# connectors:
+#   MICRO_SD:
+#     type: microSD module
+#     subtype: SPI2 (shared with TFT_MAIN)
+#     pins: [1, 2, 3, 4, 5, 6]
+#     pinlabels: [VCC, GND, MOSI, SCLK, CS, MISO]
+#     notes: Shares GPIO11 (MOSI) and GPIO12 (SCLK) with TFT_MAIN.
+# -----------------------------------------------------------------------------
+

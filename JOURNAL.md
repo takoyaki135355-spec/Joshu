@@ -401,4 +401,6 @@ I spent time double checking everything I need to ship,
 
 I added a hole for the privacy button on the body and I added an sdcard reader to the assembly.
 
+![image](./code/docs/wiring.svg)
+
 **Total time spent: 3h**
