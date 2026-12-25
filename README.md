@@ -6,6 +6,15 @@ Named after the Japanese word for assistant, Joshu is a home assistant that trac
 Images:
 ![image](https://cdn.hackclub.com/01a28894-dc21-7347-9633-36f36e76aa91/clip_img_1797586552000.png)
 ![image](https://cdn.hackclub.com/01a28895-168a-72c3-b72b-53c58e9535b6/2026-12-18_17-23-01.png)
+![confused](images/avatar/confused/frame_000.png)
+![idle](images/avatar/idle/frame_000.png)
+![listening](images/avatar/listening/frame_000.png)
+![privacy](images/avatar/privacy/frame_000.png)
+![sleep](images/avatar/sleep/frame_000.png)
+![speaking](images/avatar/speaking/frame_000.png)
+![startup](images/avatar/startup/frame_000.png)
+![thinking](images/avatar/thinking/frame_000.png)
+![wake](images/avatar/wake/frame_000.png)
 
 Wiring diagram:
 ![image](./code/docs/wiring.svg)
